@@ -34,11 +34,10 @@ const healthScreeningTerms = ["Temperature", "HFA", "WFA", "MUAC", "Pulse Rate"]
 const onExaminationTerms = ["ANEMIA", "DEHYDRATION", "JAUNDICE"];
 const systemicExaminationTerms = ["ABDOMEN", "HEART", "LUNG"];
 const investigationResultsTerms = ["CBC", "Blood Sugar", "Urine R/E", "X-Ray", "ECG", "Ultrasound", "CT Scan", "MRI", "Biopsy"];
-const DEFAULT_PAST_HISTORY = ['Diabetes', 'Allergy', 'Previous surgery', 'Hypertension'];
-const emptyPastHistoryFields = () => DEFAULT_PAST_HISTORY.map((text, index) => ({
-  id: `history-field-${Date.now()}-${index}`,
-  text,
-}));
+// Past history starts with one empty line. It used to be pre-filled with Diabetes, Allergy, Previous surgery and
+// Hypertension as real entries: left in place they were saved and audited as the patient's history (pilot
+// feedback, Nov 2026).
+const emptyPastHistoryFields = () => [{ id: `history-field-${Date.now()}-0`, text: '' }];
 const SECTION_ORDER = ['chiefComplaints', 'examination', 'pastHistory', 'investigations', 'diagnosis', 'rx', 'advice'];
 const LIVE_AUDIT_DOMAINS = {
   chiefComplaints: 'CC',

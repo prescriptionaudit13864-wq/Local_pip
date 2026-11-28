@@ -8,6 +8,7 @@ classification structure rather than selectable diagnoses.
 from __future__ import annotations
 
 import csv
+import json
 import os
 import re
 import sqlite3
@@ -35,10 +36,29 @@ _NON_DIAGNOSIS_TITLE_PREFIXES = (
     "international emergency code",
     "need for immunization",  # chapter 24 visit reasons, not diagnoses
 )
-# Newborn (perinatal, 19) codes are listed after general diseases; symptoms (21), health-status factors such as
-# "Pregnant state" (24) and special codes (25) after those.
-_SPECIAL_GROUP_CHAPTERS = ("19",)
-_SECONDARY_CHAPTERS = ("21", "24", "25")
+# Order of chapters among equally good matches: general diseases first, then symptoms (21: "Fever of other or unknown
+# origin"), then pregnancy/childbirth (18) and newborn (19) codes, then health-status factors such as "Pregnant
+# state" (24) and special codes (25). Pregnancy codes used to come before symptoms, so "pyrexia" offered only
+# "Pyrexia of unknown origin following delivery" (pilot feedback, Nov 2026). A search that names pregnancy still
+# finds them: only titles that match every typed word are listed.
+_SYMPTOM_CHAPTERS = ("21",)
+_SPECIAL_GROUP_CHAPTERS = ("18", "19")
+_SECONDARY_CHAPTERS = ("24", "25")
+SYNONYMS_FILE = _PACKAGE / "configs" / "icd11_synonyms.json"
+
+
+def _load_synonyms() -> tuple[dict[str, str], dict[str, list[str]]]:
+    """(word replacements, clinical term -> ICD-11 codes shown first) from configs/icd11_synonyms.json."""
+    try:
+        data = json.loads(SYNONYMS_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}, {}
+    words = {str(k).casefold(): str(v).casefold() for k, v in (data.get("words") or {}).items()}
+    terms = {" ".join(str(k).casefold().split()): [str(c) for c in v] for k, v in (data.get("terms") or {}).items()}
+    return words, terms
+
+
+_WORDS, _TERMS = _load_synonyms()
 # Abbreviations doctors type in the diagnosis box, searched as the full term.
 _ABBREVIATIONS = {
     "uti": "urinary tract infection",
@@ -147,6 +167,46 @@ def build_database(source: str | Path = DEFAULT_SOURCE, target: str | Path = DEF
     return count
 
 
+def _title_search(con: sqlite3.Connection, q: str, code_q: str, limit: int) -> list[sqlite3.Row]:
+    """Diagnoses whose title matches every word of `q` (or whose code starts with what was typed), best first."""
+    tokens = [token for token in re.findall(r"[a-z0-9]+", q) if token]
+    if not tokens:
+        return []
+    # Every typed word must match the start of a word in the title ("uti" must not match "mutism").
+    words = "(' ' || replace(replace(replace(replace(title_norm, '-', ' '), ',', ' '), '(', ' '), '/', ' '))"
+    where = " AND ".join(f"{words} LIKE ?" for _ in tokens)
+    chapters = ", ".join("?" for _ in NON_DIAGNOSIS_CHAPTERS)
+    prefixes = " AND ".join("title_norm NOT LIKE ?" for _ in _NON_DIAGNOSIS_TITLE_PREFIXES)
+    symptom = ", ".join("?" for _ in _SYMPTOM_CHAPTERS)
+    special = ", ".join("?" for _ in _SPECIAL_GROUP_CHAPTERS)
+    secondary = ", ".join("?" for _ in _SECONDARY_CHAPTERS)
+    sql = f"""
+        SELECT code, title, foundation_uri, linearization_uri, parent_uri,
+               chapter_no, is_residual, is_leaf
+          FROM diagnoses
+         WHERE (({where}) OR upper(code) LIKE ?)
+           AND chapter_no NOT IN ({chapters}) AND {prefixes}
+         ORDER BY CASE
+                    WHEN upper(code) = ? THEN 0
+                    WHEN upper(code) LIKE ? THEN 1
+                    WHEN title_norm = ? THEN 2
+                    WHEN {words} LIKE ? THEN 3
+                    ELSE 4
+                  END,
+                  CASE WHEN chapter_no IN ({symptom}) THEN 1 WHEN chapter_no IN ({special}) THEN 2
+                       WHEN chapter_no IN ({secondary}) THEN 3 ELSE 0 END,
+                  is_residual ASC, depth_in_kind ASC, length(title) ASC, title ASC
+         LIMIT ?
+    """
+    # Ranking: code match, exact title, the whole query at the start of a word ("Type 2 diabetes mellitus" ranks
+    # with "Diabetes mellitus in pregnancy"); then general diseases, symptoms, pregnancy/newborn codes and
+    # health-status codes; specific before "unspecified"/"other"; broad categories before sub-types; shorter first.
+    params = [f"% {token}%" for token in tokens] + [f"{code_q}%"]
+    params += [*NON_DIAGNOSIS_CHAPTERS, *(f"{p}%" for p in _NON_DIAGNOSIS_TITLE_PREFIXES)]
+    params += [code_q, f"{code_q}%", q, f"% {q}%", *_SYMPTOM_CHAPTERS, *_SPECIAL_GROUP_CHAPTERS, *_SECONDARY_CHAPTERS]
+    return con.execute(sql, [*params, limit]).fetchall()
+
+
 class ICD11Terminology:
     """Small read-only facade around the locally generated ICD-11 database."""
 
@@ -171,43 +231,24 @@ class ICD11Terminology:
             return []
         limit = max(1, min(int(limit), 25))
         code_q = q.upper()  # codes are matched on what was typed, before abbreviations are expanded
+        preferred = _TERMS.get(q.strip(" .,;"), [])
         q = _ABBREVIATIONS.get(q, q)
-        tokens = [token for token in re.findall(r"[a-z0-9]+", q) if token]
-        if not tokens:
-            return []
-        # Every typed word must match the start of a word in the title ("uti" must not match "mutism").
-        words = "(' ' || replace(replace(replace(replace(title_norm, '-', ' '), ',', ' '), '(', ' '), '/', ' '))"
-        where = " AND ".join(f"{words} LIKE ?" for _ in tokens)
-        chapters = ", ".join("?" for _ in NON_DIAGNOSIS_CHAPTERS)
-        prefixes = " AND ".join("title_norm NOT LIKE ?" for _ in _NON_DIAGNOSIS_TITLE_PREFIXES)
-        special = ", ".join("?" for _ in _SPECIAL_GROUP_CHAPTERS)
-        secondary = ", ".join("?" for _ in _SECONDARY_CHAPTERS)
-        sql = f"""
-            SELECT code, title, foundation_uri, linearization_uri, parent_uri,
-                   chapter_no, is_residual, is_leaf
-              FROM diagnoses
-             WHERE (({where}) OR upper(code) LIKE ?)
-               AND chapter_no NOT IN ({chapters}) AND {prefixes}
-             ORDER BY CASE
-                        WHEN upper(code) = ? THEN 0
-                        WHEN upper(code) LIKE ? THEN 1
-                        WHEN title_norm = ? THEN 2
-                        WHEN {words} LIKE ? THEN 3
-                        ELSE 4
-                      END,
-                      CASE WHEN chapter_no IN ({special}) THEN 1 WHEN chapter_no IN ({secondary}) THEN 2 ELSE 0 END,
-                      is_residual ASC, depth_in_kind ASC, length(title) ASC, title ASC
-             LIMIT ?
-        """
-        # Ranking: code match, exact title, the whole query at the start of a word ("Type 2 diabetes mellitus" ranks
-        # with "Diabetes mellitus in pregnancy"); then general diseases, pregnancy/newborn codes, symptoms and
-        # health-status codes; specific before "unspecified"/"other"; broad categories before sub-types; shorter first.
-        where_params = [f"% {token}%" for token in tokens] + [f"{code_q}%"]
-        where_params += [*NON_DIAGNOSIS_CHAPTERS, *(f"{p}%" for p in _NON_DIAGNOSIS_TITLE_PREFIXES)]
-        order_params = [code_q, f"{code_q}%", q, f"% {q}%", *_SPECIAL_GROUP_CHAPTERS, *_SECONDARY_CHAPTERS, limit]
+        # Search the words as typed, and again with clinical spellings replaced by ICD-11's ("pyrexia" -> "fever"):
+        # "Pyrexia during labour" is an official title, "Fever of other or unknown origin" is what "pyrexia" means.
+        variants = list(dict.fromkeys([q, " ".join(_WORDS.get(word, word) for word in q.split())]))
+        columns = "code, title, foundation_uri, linearization_uri, parent_uri, chapter_no, is_residual, is_leaf"
         with closing(sqlite3.connect(self.database)) as con, con:
             con.row_factory = sqlite3.Row
-            rows = con.execute(sql, [*where_params, *order_params]).fetchall()
+            # The clinical term's own codes first ("PUO" -> Fever of other or unknown origin), then title matches.
+            rows = [
+                row
+                for code in preferred
+                for row in con.execute(f"SELECT {columns} FROM diagnoses WHERE code = ?", (code,)).fetchall()
+            ]
+            for variant in variants:
+                rows += _title_search(con, variant, code_q, limit)
+        seen: set[str] = set()
+        rows = [row for row in rows if not (row["code"] in seen or seen.add(row["code"]))][:limit]
         return [
             {
                 **dict(row),

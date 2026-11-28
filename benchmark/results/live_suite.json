@@ -153,13 +153,13 @@
      "section": "rx",
      "rule_id": "Rx.dose.weight",
      "evidence": "Napa 500 mg (1 + 1 + 1) - (3 day(s)) [After meal]",
-     "why": "Napa 500 mg three times a day is an adult dose; a 4-year-old (about 18 kg) needs about 15 mg/kg, so 270 mg per dose."
+     "why": "Napa 500 mg three times a day is an adult dose; a 4-year-old (about 18 kg) needs about 15 mg/ kg, so 270 mg per dose."
     },
     {
      "section": "rx",
      "rule_id": "Rx.demo",
      "evidence": "Diagnosis: Fever | Medication: Napa 500 mg (1 + 1 + 1) - (3 day(s)) [After meal] | Chief_Complaint: Fever for 2 days | Health_Screening: none | Age: 4 | Gender: M",
-     "why": "Napa 500 mg three times a day is an adult dose; a 4-year-old (about 18 kg) needs about 15 mg/kg, so 270 mg per dose."
+     "why": "Napa 500 mg three times a day is an adult dose; a 4-year-old (about 18 kg) needs about 15 mg/ kg, so 270 mg per dose."
     },
     {
      "section": "rx",
@@ -196,13 +196,13 @@
      "section": "rx",
      "rule_id": "Rx.freq.missing",
      "evidence": "Ace 500 mg",
-     "why": "The doctor did not specify the amount or frequency of the medication in the designated field."
+     "why": "The doctor did not specify the amount or frequency of the medication."
     },
     {
      "section": "rx",
      "rule_id": "Rx.duration.missing",
      "evidence": "Ace 500 mg",
-     "why": "The doctor did not specify a duration, and the drug database provides multiple dosing schedules without a fixed treatment period."
+     "why": "The medicine line does not say how long to take it."
     }
    ]
   },
@@ -217,7 +217,7 @@
      "section": "rx",
      "rule_id": "Rx.freq.missing",
      "evidence": "Azmasol 100 mcg - (30 day(s)) [As needed]",
-     "why": "The \"amount and how often\" field is empty, leaving the patient without a specific quantity or frequency to follow."
+     "why": "The amount and frequency are not specified in the prescription line."
     }
    ]
   },
@@ -345,251 +345,251 @@
  "timings": [
   [
    "chiefComplaints",
-   2.988526400004048
+   3.0508320999797434
   ],
   [
    "pastHistory",
-   1.9847982000210322
+   1.9577149999677204
   ],
   [
    "chiefComplaints",
-   2.3335815999889746
+   2.1402690000250004
   ],
   [
    "chiefComplaints",
-   0.3783675000304356
+   0.3713978999876417
   ],
   [
    "pastHistory",
-   1.196750900009647
+   1.203508599952329
   ],
   [
    "chiefComplaints",
-   0.3689399999566376
+   0.3923685000045225
   ],
   [
    "pastHistory",
-   0.36701459996402264
+   0.37248409999301657
   ],
   [
    "chiefComplaints",
-   0.3748994000488892
+   0.37024150002980605
   ],
   [
    "pastHistory",
-   1.2438865000149235
+   1.2141704999958165
   ],
   [
    "chiefComplaints",
-   0.39153570000780746
+   0.3722025000024587
   ],
   [
    "diagnosis",
-   1.5510713000549003
+   1.5695547999930568
   ],
   [
    "chiefComplaints",
-   0.3803164000273682
+   0.36442479997640476
   ],
   [
    "diagnosis",
-   0.3371127000427805
+   0.3347638999694027
   ],
   [
    "chiefComplaints",
-   0.4396136000286788
+   0.4351215999922715
   ],
   [
    "investigations",
-   0.6531169000081718
+   0.5797474000137299
   ],
   [
    "diagnosis",
-   0.3497031999868341
+   0.3510201000026427
   ],
   [
    "chiefComplaints",
-   0.40124169999035075
+   0.36197660001926124
   ],
   [
    "investigations",
-   0.6492855999968015
+   0.5734067000448704
   ],
   [
    "diagnosis",
-   0.37151909997919574
+   0.3473373000160791
   ],
   [
    "chiefComplaints",
-   0.3908638999564573
+   0.3805996000301093
   ],
   [
    "diagnosis",
-   0.3544844999560155
+   0.3360487999743782
   ],
   [
    "rx",
-   3.1563116000033915
+   3.53930709999986
   ],
   [
    "advice",
-   0.41342950001126155
+   0.43289130000630394
   ],
   [
    "chiefComplaints",
-   0.37483179999981076
+   0.38123860000632703
   ],
   [
    "diagnosis",
-   0.35861039999872446
+   0.3347508000442758
   ],
   [
    "rx",
-   1.5856489999569021
+   1.5329948000144213
   ],
   [
    "advice",
-   0.41840049996972084
+   0.40563200000906363
   ],
   [
    "chiefComplaints",
-   0.39536699996097013
+   0.380124400020577
   ],
   [
    "investigations",
-   0.6353265999932773
+   0.5375461000367068
   ],
   [
    "diagnosis",
-   0.351493299996946
+   0.3249943000264466
   ],
   [
    "rx",
-   1.023840099980589
+   0.9880100000300445
   ],
   [
    "advice",
-   0.4488116000429727
+   0.41837690002284944
   ],
   [
    "chiefComplaints",
-   0.4755547000095248
+   0.4547568000270985
   ],
   [
    "diagnosis",
-   0.33919269999023527
+   0.3481329000205733
   ],
   [
    "rx",
-   2.842916099994909
+   2.7107937000109814
   ],
   [
    "chiefComplaints",
-   0.3847163000027649
+   0.3722425999585539
   ],
   [
    "pastHistory",
-   0.3452912999782711
+   0.3551541999913752
   ],
   [
    "diagnosis",
-   0.35607849998632446
+   0.3407100000185892
   ],
   [
    "rx",
-   1.9192825000500306
+   1.865501900028903
   ],
   [
    "chiefComplaints",
-   0.37867159995948896
+   0.4013151000253856
   ],
   [
    "pastHistory",
-   0.3670801999978721
+   0.35603439999977127
   ],
   [
    "diagnosis",
-   0.3421149000059813
+   0.3564085999969393
   ],
   [
    "rx",
-   1.944952599995304
+   1.9113157000392675
   ],
   [
    "chiefComplaints",
-   0.3852554999757558
+   0.37780890002613887
   ],
   [
    "diagnosis",
-   0.34520470001734793
+   0.3323497000383213
   ],
   [
    "rx",
-   2.09981520002475
+   1.9603559999959543
   ],
   [
    "chiefComplaints",
-   0.375856600003317
+   0.38776850001886487
   ],
   [
    "diagnosis",
-   0.35094109998317435
+   0.33288389997323975
   ],
   [
    "rx",
-   2.689651300024707
+   2.5769759999820963
   ],
   [
    "chiefComplaints",
-   0.40554560004966334
+   0.38177739997627214
   ],
   [
    "pastHistory",
-   0.3526131000253372
+   0.3399531000177376
   ],
   [
    "diagnosis",
-   0.35894209996331483
+   0.34065989998634905
   ],
   [
    "rx",
-   1.5977721000090241
+   1.5327793999458663
   ],
   [
    "chiefComplaints",
-   0.3809441999765113
+   0.37953599996399134
   ],
   [
    "pastHistory",
-   0.3528480000095442
+   0.3471836000098847
   ],
   [
    "diagnosis",
-   0.34680149995256215
+   0.346843599982094
   ],
   [
    "rx",
-   2.2149263000465
+   2.0031073999707587
   ],
   [
    "chiefComplaints",
-   0.3786153999972157
+   0.3734038000111468
   ],
   [
    "chiefComplaints",
-   0.3968694000504911
+   0.37845840002410114
   ],
   [
    "diagnosis",
-   0.3403748999699019
+   0.33873610000591725
   ],
   [
    "rx",
-   1.9166587999789044
+   1.8308995999977924
   ],
   [
    "advice",
-   0.42530729999998584
+   0.4115917999879457
   ]
  ]
 }

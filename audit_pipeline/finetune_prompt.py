@@ -328,7 +328,9 @@ KNOWLEDGE_QUESTIONS: dict[str, tuple[str, str]] = {
         "Reference facts for this medicine from the drug database:\n{facts}\n"
         "Is how long to take this medicine missing or impossible to understand? Any understandable duration "
         "counts as written: 5 days, ৭ দিন, 1 month, continue, until review. A single one-time dose needs no "
-        "duration.",
+        "duration, and neither does a medicine taken only when needed or while a symptom lasts: SOS, as needed, "
+        "if fever (for example 'জ্বর হলে' or 'জ্বর ১০০ ডিগ্রীর বেশী হলে'), if pain ('ব্যথা হলে'), 'জ্বর থাকা "
+        "পর্যন্ত'. Such a condition counts as written in whichever part of the line it appears.",
         "Write how long the medicine should be taken (days, weeks, or continue).",
     ),
 }
@@ -621,6 +623,12 @@ def medicine_class(line: str, fields: Mapping[str, Any]) -> tuple[str, frozenset
 
 _EVIDENCE_LABELS =("Past history: ", "Entered chief complaint: ", "Complaint: ")
 _ANSWER_FORMAT = "Answer YES or NO first, then one short sentence explaining why."
+# Medicine-line questions: the reason first, then a word that cannot be misread. Asked YES/NO first, the model
+# answered "YES. ... 'if fever is over 100' qualifies as a medicine taken only when needed", the opposite of its
+# own reason (pilot feedback, Nov 2026).
+_LINE_FORMAT = "Reply on one line in exactly this form: REASON: <one short sentence> | VERDICT: MISSING or WRITTEN"
+_LINE_VERDICT = re.compile(r"verdict\W*:?\W*(missing|written)", re.IGNORECASE)
+_LINE_REASON = re.compile(r"reason\W*:\W*(.*?)\s*(?:\||verdict\b|$)", re.IGNORECASE | re.DOTALL)
 
 
 def candidate_line(candidate: Mapping[str, Any]) -> str:
@@ -651,7 +659,8 @@ def build_knowledge_question(candidate: Mapping[str, Any], fields: Mapping[str, 
             "facts": _medicine_facts_text(entry, fields),
             "diagnosis": str(fields.get("Diagnosis", "") or "").strip() or "not written",
         }
-    return template[0].format(entry=entry, patient=patient, **extra) + " " + _ANSWER_FORMAT
+    answer_format = _LINE_FORMAT if extra else _ANSWER_FORMAT
+    return template[0].format(entry=entry, patient=patient, **extra) + " " + answer_format
 
 
 def _echoes_question(why: str, question: str) -> bool:
@@ -661,11 +670,18 @@ def _echoes_question(why: str, question: str) -> bool:
 
 
 def finding_from_answer(candidate: Mapping[str, Any], answer: str, question: str = "") -> dict[str, Any] | None:
-    """Turn a YES answer into a pipeline finding; NO or an unreadable answer confirms nothing."""
-    match = re.match(r"\W*(yes|no)\b[\s,.:;!-]*(.*)", answer.strip(), re.IGNORECASE | re.DOTALL)
-    if not match or match.group(1).casefold() != "yes":
-        return None
-    why = match.group(2).split("\n", 1)[0].strip()
+    """Turn a YES (or, for a medicine line, MISSING) answer into a pipeline finding; anything else confirms nothing."""
+    if str(candidate.get("rule_id", "")).strip() in _MEDICINE_QUESTION_RULES:
+        verdict = _LINE_VERDICT.search(answer or "")
+        if not verdict or verdict.group(1).casefold() != "missing":
+            return None
+        reason = _LINE_REASON.search(answer or "")
+        why = (reason.group(1) if reason else "").split("\n", 1)[0].strip(" *")
+    else:
+        match = re.match(r"\W*(yes|no)\b[\s,.:;!-]*(.*)", answer.strip(), re.IGNORECASE | re.DOTALL)
+        if not match or match.group(1).casefold() != "yes":
+            return None
+        why = match.group(2).split("\n", 1)[0].strip()
     if "answer yes or no" in why.casefold() or _echoes_question(why, question):  # no explanation of its own
         why = ""
     rule_id = str(candidate.get("rule_id", "")).strip()

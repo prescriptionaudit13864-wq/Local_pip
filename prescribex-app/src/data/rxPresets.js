@@ -75,6 +75,11 @@ export const DURATION_PRESETS = [
   { group: 'মাস', value: '৬ মাস' },
   { group: 'দীর্ঘমেয়াদি', value: 'চলবে' },
   { group: 'দীর্ঘমেয়াদি', value: 'পরবর্তী নির্দেশ না দেওয়া পর্যন্ত চলবে' },
+  // As-needed medicines: taken while a symptom lasts, so no fixed number of days (pilot feedback, Nov 2026).
+  { group: 'প্রয়োজন অনুযায়ী', value: 'জ্বর থাকা পর্যন্ত' },
+  { group: 'প্রয়োজন অনুযায়ী', value: 'ব্যথা থাকা পর্যন্ত' },
+  { group: 'প্রয়োজন অনুযায়ী', value: 'উপসর্গ থাকা পর্যন্ত' },
+  { group: 'প্রয়োজন অনুযায়ী', value: 'প্রয়োজন অনুযায়ী' },
 ];
 
 export const INSTRUCTION_PRESETS = [
@@ -96,6 +101,13 @@ export const INSTRUCTION_PRESETS = [
   { group: 'বিশেষ প্রয়োজন', value: 'প্রয়োজনে খাবেন' },
   { group: 'বিশেষ প্রয়োজন', value: 'জ্বর হলে খাবেন' },
   { group: 'বিশেষ প্রয়োজন', value: 'ব্যথা হলে খাবেন' },
+  // Meal timing together with the condition: the instruction box holds one choice, and a doctor who needed both
+  // "after meal" and "if fever above 100" typed the condition into the duration box (pilot feedback, Nov 2026).
+  { group: 'বিশেষ প্রয়োজন', value: 'জ্বর ১০০°F-এর বেশি হলে খাবেন' },
+  { group: 'বিশেষ প্রয়োজন', value: 'খাবারের পরে, জ্বর হলে খাবেন' },
+  { group: 'বিশেষ প্রয়োজন', value: 'খাবারের পরে, জ্বর ১০০°F-এর বেশি হলে খাবেন' },
+  { group: 'বিশেষ প্রয়োজন', value: 'খাবারের পরে, ব্যথা হলে খাবেন' },
+  { group: 'বিশেষ প্রয়োজন', value: 'খাবারের পরে, প্রয়োজনে খাবেন' },
   { group: 'চোখের ড্রপ', value: 'প্রতি চোখে ব্যবহার করুন' },
   { group: 'চোখের ড্রপ', value: 'বাম চোখে ব্যবহার করুন' },
   { group: 'চোখের ড্রপ', value: 'ডান চোখে ব্যবহার করুন' },

@@ -3,7 +3,7 @@
 // Every prescription step (clinical examination, each writing section, final prescription) and every AI check of a
 // section is POSTed to /api/prescription-step. Layout, one folder per doctor, patient and prescription (visit):
 //
-//   backend/data/doctor_<id>_<Name>/                       the signed-in doctor (pilot); without sign-in: backend/data/
+//   backend/data/doctor_<id>_<Name>/                       the signed-in doctor (pilot); without sign-in: doctor_local/
 //     patient_<Patient ID>_<Name>/                         Patient ID = the ID shown in the app (its Sl. No.)
 //       .patient_id                                        the app's internal unique id: an edited name or ID
 //                                                          renames this folder instead of starting a new one
@@ -367,8 +367,9 @@ function saveStep(payload) {
   const { patient, visitId, step, order = 0, data } = payload || {};
   if (!patient?.id || !visitId || !step) throw new Error('patient.id, visitId and step are required');
 
-  // Pilot: each signed-in doctor gets their own folder, so two doctors' patients never mix.
-  const root = payload.doctor ? doctorDir(payload.doctor) : DATA_DIR;
+  // Every record sits in a doctor's folder: the signed-in doctor's (pilot), so two doctors' patients never mix, or
+  // doctor_local when the app runs without sign-in (local use).
+  const root = payload.doctor ? doctorDir(payload.doctor) : path.join(DATA_DIR, 'doctor_local');
   const patientDir = patientDirFor(root, patient);
   recordProfile(patientDir, patient, payload.doctor);
   const visit = visitFolderFor(patientDir, visitId);
