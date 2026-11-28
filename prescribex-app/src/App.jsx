@@ -522,12 +522,12 @@ const runAuditRequest = async (payload) => {
   try {
     res = await fetch('/audit-api/audit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
   } catch {
-    throw new Error('Cannot reach the audit server. Start it with:  python -m audit_pipeline.app_server serve');
+    throw new Error('The checking service is not available. Try again in a minute.');
   }
   const text = await res.text();
   let json = null;
   try { json = JSON.parse(text); } catch { /* proxy error page */ }
-  if (!json) throw new Error(res.status >= 500 ? 'The audit server is not running (or crashed). Start it with:  python -m audit_pipeline.app_server serve' : `Unexpected response (HTTP ${res.status})`);
+  if (!json) throw new Error(res.status >= 500 ? 'The checking service is not available. Try again in a minute.' : `Unexpected response (HTTP ${res.status})`);
   if (!res.ok || !json.success) throw new Error(json.error || `HTTP ${res.status}`);
   return json;
 };
@@ -537,12 +537,12 @@ const runLiveAuditRequest = async (payload) => {
   try {
     res = await fetch('/audit-api/audit/section', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
   } catch {
-    throw new Error('Cannot reach the live audit server.');
+    throw new Error('The checking service is not available. Try again in a minute.');
   }
   const text = await res.text();
   let json = null;
   try { json = JSON.parse(text); } catch { /* proxy error page */ }
-  if (!json) throw new Error(res.status >= 500 ? 'The live audit server is not running.' : `Unexpected response (HTTP ${res.status})`);
+  if (!json) throw new Error(res.status >= 500 ? 'The checking service is not available. Try again in a minute.' : `Unexpected response (HTTP ${res.status})`);
   if (!res.ok || !json.success) throw new Error(json.error || `HTTP ${res.status}`);
   return json;
 };
@@ -554,7 +554,7 @@ const runReviewRequest = async (payload) => {
   try {
     res = await fetch('/audit-api/audit/review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
   } catch {
-    throw new Error('Cannot reach the audit server for the clinical review.');
+    throw new Error('The checking service is not available. Try again in a minute.');
   }
   const text = await res.text();
   let json = null;
@@ -610,7 +610,7 @@ const AlertFeedback = ({ section, alert, votes, setVotes }) => {
     return <p className="mt-2 flex items-center gap-1 text-[11px] text-[#28A76E]"><ThumbsUp size={12} /> Marked as a useful alert</p>;
   }
   if (current.sent && current.vote === 'dislike') {
-    return <p className="mt-2 flex items-center gap-1 text-[11px] text-[#808493]"><ThumbsDown size={12} /> Marked as not relevant. Thank you.</p>;
+    return <p className="mt-2 flex items-center gap-1 text-[11px] text-[#808493]"><ThumbsDown size={12} /> Marked as not relevant.</p>;
   }
   if (current.vote === 'dislike') {
     return (
@@ -768,7 +768,6 @@ const SectionAuditBadge = ({ audit, onRetry, section }) => {
               <p className="mt-1 break-words">{state.warnings[0]}</p>
             </details>
           )}
-          <p className="mt-3 text-[10px] text-[#808493]">Decision support only; the final AI Audit remains the complete review.</p>
         </div>
       )}
     </div>
@@ -791,7 +790,6 @@ const AuditResultModal = ({ audit, onClose, onRetry }) => {
             <div className="w-10 h-10 rounded-full bg-[#0CAAFF]/10 flex items-center justify-center"><ShieldCheck className="text-[#0CAAFF]" size={22} /></div>
             <div>
               <h3 className="font-bold text-[#2B324B]">AI Prescription Audit</h3>
-              <p className="text-xs text-[#808493]">Reviewed by the V3 LLM pipeline — a decision aid, the doctor decides.</p>
             </div>
           </div>
           <button type="button" onClick={onClose} className="p-2 rounded-full hover:bg-[#F4F6F8] text-[#808493]"><X size={18} /></button>
@@ -801,7 +799,7 @@ const AuditResultModal = ({ audit, onClose, onRetry }) => {
           {audit.status === 'running' && (
             <div className="flex flex-col items-center py-12 text-[#808493]">
               <Loader2 className="animate-spin text-[#0CAAFF] mb-3" size={32} />
-              <p className="text-sm font-medium">Running the audit pipeline… this can take up to a minute.</p>
+              <p className="text-sm font-medium">Checking the prescription…</p>
             </div>
           )}
 
@@ -821,25 +819,23 @@ const AuditResultModal = ({ audit, onClose, onRetry }) => {
                     <span className={`text-3xl font-semibold leading-none ${total ? 'text-[#2B324B]' : 'text-[#28A76E]'}`}>{total}</span>
                     <span className="text-sm font-semibold text-[#2B324B]">final finding{total === 1 ? '' : 's'}</span>
                   </div>
-                  <p className="mt-2 text-xs text-[#808493]">
-                    {total ? 'Review these findings before finalizing the prescription.' : 'No finding was retained by the final audit.'}
-                  </p>
+                  {!total && <p className="mt-2 text-xs text-[#808493]">No errors found.</p>}
                   {liveDifferences.length > 0 && (
                     <p className="mt-1 text-xs text-[#A86600]">
-                      {liveDifferences.length} additional live-check item{liveDifferences.length === 1 ? ' was' : 's were'} not retained by the final audit.
+                      {liveDifferences.length} earlier alert{liveDifferences.length === 1 ? ' was' : 's were'} not repeated in this check.
                     </p>
                   )}
                 </div>
-                <p className="max-w-[220px] text-right text-xs leading-5 text-[#808493]">
-                  {audit.result.prior_visits_used
-                    ? `Checked against ${audit.result.prior_visits_used} earlier visit(s) of this patient.`
-                    : 'No earlier visits were available for follow-up checks.'}
-                </p>
+                {audit.result.prior_visits_used > 0 && (
+                  <p className="max-w-[220px] text-right text-xs leading-5 text-[#808493]">
+                    Compared with {audit.result.prior_visits_used} earlier visit{audit.result.prior_visits_used === 1 ? '' : 's'}.
+                  </p>
+                )}
               </div>
 
               {partial && (
                 <div className="bg-[#E0565F]/10 px-3 py-2 mb-5 text-xs text-[#D9434E]">
-                  The LLM provider failed for some sections, so this result is incomplete. Check the server window / your .env keys and run the audit again.
+                  Some sections could not be checked. Run the audit again.
                 </div>
               )}
 
@@ -853,7 +849,6 @@ const AuditResultModal = ({ audit, onClose, onRetry }) => {
                         <div className="flex items-center gap-x-2 gap-y-1 flex-wrap">
                           <span className={`text-[10px] font-bold uppercase tracking-wide ${AUDIT_LEVEL_TEXT[f.concern_level] || 'text-[#697083]'}`}>{f.concern_level || 'review'}</span>
                           <span className="text-xs font-semibold text-[#5E6474]" title={f.rule_id}>{auditFindingLabel(f)}</span>
-                          {f.confidence && <span className="text-[11px] text-[#9AA0AD]">Confidence: {f.confidence}</span>}
                         </div>
                         <p className="mt-2 text-sm leading-5 text-[#2B324B]">{f.why}</p>
                         {f.correction && <p className="mt-1 text-sm leading-5 text-[#365AC7]"><span className="font-semibold">Action: </span>{f.correction}</p>}
@@ -893,17 +888,17 @@ const AuditResultModal = ({ audit, onClose, onRetry }) => {
                 </section>
               )}
 
-              {warnings.length > 0 && (
+              {warnings.length > 0 && !DOCTOR_PROFILE.pilot && (
                 <details className="text-xs text-[#808493] mb-3">
-                  <summary className="cursor-pointer font-semibold">{warnings.length} pipeline note(s)</summary>
+                  <summary className="cursor-pointer font-semibold">{warnings.length} note(s)</summary>
                   <ul className="list-disc ml-5 mt-1 space-y-0.5">{warnings.map((w, i) => <li key={i} className="break-words">{w}</li>)}</ul>
                 </details>
               )}
 
-              <details className="text-xs text-[#808493]">
-                <summary className="cursor-pointer font-semibold">Exactly what was sent to the pipeline</summary>
+              {!DOCTOR_PROFILE.pilot && <details className="text-xs text-[#808493]">
+                <summary className="cursor-pointer font-semibold">Input sent for checking</summary>
                 <pre className="mt-2 p-3 bg-[#F4F6F8] rounded-xl overflow-x-auto whitespace-pre-wrap break-words">{JSON.stringify(audit.result.pipeline_input, null, 2)}</pre>
-              </details>
+              </details>}
             </>
           )}
         </div>
@@ -1245,7 +1240,6 @@ const ExaminationSection = ({ isActive, isCompleted, onExamination, systemicExam
       ) : (
         <TermValueTable title="" mode="systemicExamination" compact items={systemicExamination} onChange={updateRow(setSystemicExamination)} onDelete={deleteRow(setSystemicExamination)} onAddCustom={addRow(setSystemicExamination)} />
       )}
-      <p className="pl-1 text-[11px] italic text-[#808493]">Record examined findings only; switch tabs for O/E or S/E.</p>
     </div>
   );
 };
@@ -1942,7 +1936,6 @@ const SequentialSection = ({ title, sectionKey, items, isActive, isCompleted, on
             <div className="mb-3 flex items-center justify-between">
               <div>
                 <p className="text-xs font-bold text-[#2B324B]">Follow-up plan</p>
-                <p className="text-[11px] text-[#808493]">Included in the Advice safety and timing check.</p>
               </div>
               <button type="button" onClick={onAddFollowUp} className="rounded-full p-1 text-[#0CAAFF] hover:bg-[#0CAAFF]/10" title="Add follow-up"><Plus size={16} /></button>
             </div>
@@ -1958,7 +1951,7 @@ const SequentialSection = ({ title, sectionKey, items, isActive, isCompleted, on
           </div>
         )}
       </div>
-      <p className="text-xs text-[#808493] italic mt-3 pl-2">Click the green ✓ to save. If empty, it will be saved as N/A.</p>
+      <p className="text-xs text-[#808493] italic mt-3 pl-2">Press ✓ to save.</p>
     </div>
   );
 };
@@ -2124,8 +2117,8 @@ const AddPrescriptionModal = ({ isOpen, onClose, onSave, patient }) => {
       </div>
       <RecheckConfirmModal
         isOpen={confirmOpen}
-        title="Doctor, please recheck the screening data"
-        message="Once submitted, the pre-consultation screening cannot be edited. Only the main prescription sections can be changed afterwards. To correct screening data you must start a new prescription."
+        title="Check the screening data"
+        message="Screening data can't be edited after saving."
         confirmLabel="Confirm & continue"
         onBack={() => setConfirmOpen(false)}
         onConfirm={() => { setConfirmOpen(false); onSave(formData); onClose(); }}
@@ -2247,8 +2240,8 @@ const EditPatientModal = ({ isOpen, onClose, onSave, initialData }) => {
       </div>
       <RecheckConfirmModal
         isOpen={confirmOpen}
-        title="Doctor, please recheck the patient information"
-        message="Once submitted, the patient information cannot be edited. Please verify the name, age, gender and other details before confirming."
+        title="Check the patient information"
+        message="Patient information can't be edited after saving."
         confirmLabel="Confirm & save"
         onBack={() => setConfirmOpen(false)}
         onConfirm={() => { setConfirmOpen(false); onSave(formData); onClose(); }}
@@ -2301,7 +2294,6 @@ const PrescriptionPreviewModal = ({ isOpen, onClose, onSave, patient, clinical, 
         <div className="flex items-center justify-between px-5 py-4 bg-white border-b border-[#E8EBF0] shrink-0">
           <div>
             <h2 className="text-lg font-bold text-[#2B324B]">{mode === 'view' ? 'Previous Prescription' : 'Prescription Print Preview'}</h2>
-            <p className="text-xs text-[#808493]">Preview of the prescription as a printed copy.</p>
           </div>
           <button type="button" onClick={onClose} className="p-2 bg-[#E0565F]/10 text-[#E0565F] rounded-full hover:bg-[#E0565F]/20 transition-colors"><X size={18} /></button>
         </div>
@@ -2643,7 +2635,6 @@ const ClinicalExamSummaryModal = ({ isOpen, onClose, patient, onViewVisit }) => 
                   </div>
                 </div>
               )}
-              {bmiCategory && <p className="text-[10px] text-[#808493]">BMI category uses standard adult WHO cut-offs (&lt;18.5, 18.5–24.9, 25–29.9, ≥30); some South Asian guidelines use lower thresholds.</p>}
             </>
           )}
         </div>
@@ -2972,7 +2963,7 @@ const PatientListPage = ({ patients, selectedPatient, onSelectPatient, onAddNew,
           <div className="flex-1 flex flex-col items-center justify-center text-center p-10">
             <User size={64} className="text-[#F4F6F8] mb-4" />
             <h3 className="text-lg font-bold text-[#2B324B] mb-2">No Patient Selected</h3>
-            <p className="text-sm text-[#808493] mb-6">Select a patient from the list on the left to view details, or add a new one.</p>
+            <p className="text-sm text-[#808493] mb-6">Select or add a patient.</p>
             <button type="button" onClick={onAddNew} className="bg-[#0CAAFF] text-white px-6 py-2.5 rounded-full font-medium flex items-center gap-2 hover:bg-[#4264D0] transition-colors"><Plus size={16} /> Add New Patient</button>
           </div>
         )}
@@ -3455,7 +3446,7 @@ export default function App() {
                 <div className="flex items-center gap-4 text-xs text-[#808493]">
                   {lastSave && (
                     <span className={lastSave.ok ? 'text-[#28CD85]' : 'text-[#E0565F]'} title={lastSave.file || ''}>
-                      {lastSave.ok ? `✓ Saved to backend: ${lastSave.file.split('/').pop()}` : '⚠ Backend not reachable — saved in browser only'}
+                      {lastSave.ok ? '✓ Saved' : 'Not saved to the server. Kept in this browser.'}
                     </span>
                   )}
                   <span>Progress: {completedSections.length} / {SECTION_ORDER.length} sections complete</span>
@@ -3526,7 +3517,7 @@ export default function App() {
               {allComplete && (
                 <div className="bg-[#28CD85]/10 border-2 border-[#28CD85]/30 rounded-2xl p-4 text-center mt-4 max-w-3xl">
                   <Check size={32} className="text-[#28CD85] mx-auto mb-2" strokeWidth={3} />
-                  <h3 className="font-bold text-[#28CD85] text-sm">All sections complete!</h3>
+                  <h3 className="font-bold text-[#28CD85] text-sm">All sections complete</h3>
                   <p className="text-xs text-[#808493] mt-1">You can now preview and print the prescription.</p>
                 </div>
               )}
