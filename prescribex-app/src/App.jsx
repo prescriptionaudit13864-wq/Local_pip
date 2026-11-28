@@ -85,11 +85,11 @@ const LIVE_AUDIT_VISIT_FIELDS = {
 // INITIAL MOCK DATA
 // ==========================================
 const INITIAL_PATIENTS = [
-  { id: 1, name: 'James Suarez', serial: '555-0118', dob: '1977-08-12', gender: 'Male', contact: '+880 1700-000001', address: 'House 12, Road 5, Dhanmondi, Dhaka', bloodGroup: 'B (ve)', visits: 3, tags: ['Diabetic', 'Allergic', 'Surgical History: Yes', 'G/H: High Pressure'], lastVisit: '15 Nov 2022', visitHistory: [] },
+  { id: 1, name: 'James Suarez', serial: '555-0118', dob: '1977-08-12', gender: 'Male', contact: '+880 1700-000001', address: 'House 12, Road 5, Dhanmondi, Dhaka', bloodGroup: 'B (ve)', visits: 3, tags: [], lastVisit: '15 Nov 2022', visitHistory: [] },
   { id: 2, name: 'Esther Howard', serial: '308-0121', dob: '1996-03-04', gender: 'Female', contact: '+880 1700-000002', address: 'Flat 4B, Mirpur DOHS, Dhaka', bloodGroup: 'O+', visits: 1, tags: [], lastVisit: '10 Nov 2022', visitHistory: [] },
-  { id: 3, name: 'Jacob Jones', serial: '671-0110', dob: '1952-01-20', gender: 'Male', contact: '+880 1700-000003', address: 'Road 27, Banani, Dhaka', bloodGroup: 'A+', visits: 1, tags: ['G/H: High Pressure'], lastVisit: '05 Nov 2022', visitHistory: [] },
-  { id: 4, name: 'Floyd Miles', serial: '702-0122', dob: '1970-12-15', gender: 'Male', contact: '+880 1700-000004', address: 'Sector 7, Uttara, Dhaka', bloodGroup: 'AB+', visits: 0, tags: ['Diabetic'], lastVisit: '01 Nov 2022', visitHistory: [] },
-  { id: 5, name: 'Ronald Richards', serial: '555-0100', dob: '1941-10-10', gender: 'Male', contact: '+880 1700-000005', address: 'Lalmatia Block D, Dhaka', bloodGroup: 'B+', visits: 0, tags: ['Allergic'], lastVisit: '28 Oct 2022', visitHistory: [] },
+  { id: 3, name: 'Jacob Jones', serial: '671-0110', dob: '1952-01-20', gender: 'Male', contact: '+880 1700-000003', address: 'Road 27, Banani, Dhaka', bloodGroup: 'A+', visits: 1, tags: [], lastVisit: '05 Nov 2022', visitHistory: [] },
+  { id: 4, name: 'Floyd Miles', serial: '702-0122', dob: '1970-12-15', gender: 'Male', contact: '+880 1700-000004', address: 'Sector 7, Uttara, Dhaka', bloodGroup: 'AB+', visits: 0, tags: [], lastVisit: '01 Nov 2022', visitHistory: [] },
+  { id: 5, name: 'Ronald Richards', serial: '555-0100', dob: '1941-10-10', gender: 'Male', contact: '+880 1700-000005', address: 'Lalmatia Block D, Dhaka', bloodGroup: 'B+', visits: 0, tags: [], lastVisit: '28 Oct 2022', visitHistory: [] },
 ];
 
 // ==========================================
@@ -284,11 +284,9 @@ const realItems = (items, key = 'text') => (items || []).filter(i => {
 });
 
 const patientPastHistory = (patient) => {
-  const existing = realItems(patient?.pastHistory);
-  if (existing.length) return existing;
-  return (patient?.tags || [])
-    .filter(tag => String(tag || '').trim())
-    .map((tag, index) => ({ id: `legacy-history-${index}`, text: String(tag).trim() }));
+  // Old demo tags (Diabetic, Allergic, ...) used to be copied in as "legacy-history-N" items.
+  // They were a template, not the patient's real history, so they are dropped.
+  return realItems(patient?.pastHistory).filter(item => !String(item.id || '').startsWith('legacy-history-'));
 };
 
 const filledTermRows = (rows) => (rows || []).filter(row =>
@@ -655,8 +653,14 @@ const SectionAuditBadge = ({ audit, onRetry, section }) => {
     : state.status;
   const style = LIVE_AUDIT_STYLE[effectiveStatus] || LIVE_AUDIT_STYLE.idle;
   const Icon = state.status === 'checking' ? Loader2 : effectiveStatus === 'clear' ? Check : effectiveStatus === 'critical' ? AlertTriangle : ShieldCheck;
-  const mainProblems = reviewProblems;  // missing details are shown as cards too, not folded away
-  const docProblems = [];
+  // One summary for both checks: the fast check's alerts and the clinical reviewer's are one list to the doctor.
+  const concernCount = (state.findings || []).length + reviewProblems.length + (state.possible_errors || []).length;
+  const finished = !['checking', 'error', 'idle', 'stale'].includes(state.status);
+  const combinedSummary = !finished || /most important/i.test(state.summary || '')
+    ? (state.summary || state.error || 'No result is available.')
+    : concernCount === 0
+      ? (review?.status === 'checking' ? 'No concern found so far.' : 'No concern found.')
+      : `${concernCount} concern${concernCount === 1 ? '' : 's'} require${concernCount === 1 ? 's' : ''} review.`;
   return (
     <div className="relative">
       <button
@@ -673,7 +677,7 @@ const SectionAuditBadge = ({ audit, onRetry, section }) => {
             <p className={`text-xs font-bold ${style.text}`}>{style.label}</p>
             <button type="button" onClick={() => setOpen(false)} className="text-[#808493]"><X size={14} /></button>
           </div>
-          <p className="mt-2 text-xs text-[#2B324B]">{state.summary || state.error || 'No result is available.'}</p>
+          <p className="mt-2 text-xs text-[#2B324B]">{combinedSummary}</p>
           {(state.findings || []).map((finding, index) => (
             <div key={`${finding.rule_id || 'finding'}-${index}`} className="mt-3 rounded-xl bg-[#F4F6F8]/70 p-3">
               <div className="flex items-center gap-2">
@@ -704,42 +708,28 @@ const SectionAuditBadge = ({ audit, onRetry, section }) => {
               )}
             </div>
           ))}
-          {review && (
-            <div className="mt-3 border-t border-[#E6EAF0] pt-3">
-              <p className="text-[10px] font-bold uppercase text-[#4264D0]">Clinical review</p>
-              {review.status === 'checking' && (
-                <p className="mt-1 flex items-center gap-1.5 text-xs text-[#808493]"><Loader2 size={12} className="animate-spin" />Reviewing this section with the prescription so far…</p>
-              )}
-              {review.status === 'done' && reviewProblems.length === 0 && (
-                <p className="mt-1 text-xs text-[#28CD85]">No further problem found.</p>
-              )}
-              {(review.status === 'error' || review.status === 'unavailable') && (
-                <p className="mt-1 text-xs text-[#808493]">{review.reason || 'Clinical review unavailable.'}</p>
-              )}
-              {mainProblems.map((problem, index) => (
-                <div key={`review-${index}`} className="mt-2 rounded-xl bg-[#F4F6F8]/70 p-3">
-                  <span className={`text-[10px] font-bold uppercase ${problem.severity === 'critical' ? 'text-[#E0565F]' : 'text-[#B87400]'}`}>{problem.severity === 'documentation' ? 'missing detail' : problem.severity}</span>
-                  {problem.entry && <span className="ml-2 text-[10px] font-semibold text-[#808493]">{problem.entry}</span>}
-                  <p className="mt-1 text-xs text-[#2B324B]">{problem.problem}</p>
-                  {pilot && (
-                    <AlertFeedback
-                      section={section}
-                      alert={{ source: 'clinical reviewer', rule: problem.type || '', entry: problem.entry || '', error: problem.problem || '', level: problem.severity || '' }}
-                      votes={votes}
-                      setVotes={setVotes}
-                    />
-                  )}
-                </div>
-              ))}
-              {docProblems.length > 0 && (
-                <details className="mt-2 text-xs text-[#5E6474]">
-                  <summary className="cursor-pointer select-none font-semibold">Missing details ({docProblems.length})</summary>
-                  {docProblems.map((problem, index) => (
-                    <p key={`doc-${index}`} className="mt-1 break-words">{problem.entry ? <span className="font-semibold">{problem.entry}: </span> : null}{problem.problem}</p>
-                  ))}
-                </details>
+          {/* The clinical reviewer's problems are listed as ordinary alerts in the same list: shown as a separate
+              "Clinical review" block, doctors read the two checks as two different reviews ("1 concern" above and
+              "No further problem found" below looked like a contradiction; pilot feedback, Nov 2026). */}
+          {reviewProblems.map((problem, index) => (
+            <div key={`review-${index}`} className="mt-3 rounded-xl bg-[#F4F6F8]/70 p-3">
+              <div className="flex items-center gap-2">
+                <span className={`text-[10px] font-bold uppercase ${problem.severity === 'critical' ? 'text-[#E0565F]' : 'text-[#B87400]'}`}>{problem.severity === 'documentation' ? 'missing detail' : problem.severity}</span>
+                {problem.entry && <span className="text-[10px] font-semibold text-[#808493] truncate">{problem.entry}</span>}
+              </div>
+              <p className="mt-1 text-xs text-[#2B324B]">{problem.problem}</p>
+              {pilot && (
+                <AlertFeedback
+                  section={section}
+                  alert={{ source: 'clinical reviewer', rule: problem.type || '', entry: problem.entry || '', error: problem.problem || '', level: problem.severity || '' }}
+                  votes={votes}
+                  setVotes={setVotes}
+                />
               )}
             </div>
+          ))}
+          {review?.status === 'checking' && state.status !== 'checking' && (
+            <p className="mt-3 flex items-center gap-1.5 text-[11px] text-[#808493]"><Loader2 size={12} className="animate-spin" />Checking further…</p>
           )}
           {(state.possible_errors || []).length > 0 && (
             <div className="mt-3 rounded-xl bg-[#FFF7E6] p-3">
