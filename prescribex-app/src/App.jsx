@@ -2,8 +2,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Home, Calendar, FileText, User, Settings, LogOut,
   Search, Bell, Plus, Trash2, Save, RotateCcw, Printer, X,
-  UserPlus, FolderHeart, SearchIcon, ChevronDown, UserCheck, Activity,
-  AlertTriangle, ClipboardList, Edit2, Check, Lock, Paperclip, ShieldCheck, Loader2, ThumbsUp, ThumbsDown
+  UserPlus, SearchIcon, ChevronDown, UserCheck, Activity,
+  AlertTriangle, ClipboardList, Edit2, Check, Lock, Paperclip, ShieldCheck, Loader2, ThumbsUp, ThumbsDown,
+  Stethoscope, Pill, HeartPulse, Users, ChevronLeft, ChevronRight, ArrowRight, ArrowLeft, CalendarDays
 } from 'lucide-react';
 import { DURATION_PRESETS, FREQUENCY_PRESETS, INSTRUCTION_PRESETS } from './data/rxPresets';
 import { ADVICE_PRESETS } from './data/advicePresets';
@@ -672,7 +673,7 @@ const SectionAuditBadge = ({ audit, onRetry, section }) => {
         <Icon size={16} className={state.status === 'checking' ? 'animate-spin' : ''} />
       </button>
       {open && (
-        <div className="absolute z-50 left-0 top-10 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-[#E6EAF0] bg-white p-4 shadow-xl">
+        <div className="fixed inset-x-3 bottom-24 z-50 max-h-[60vh] overflow-y-auto rounded-2xl border border-[#E6EAF0] bg-white p-4 shadow-2xl sm:absolute sm:inset-x-auto sm:bottom-auto sm:left-0 sm:top-10 sm:max-h-none sm:w-80 sm:max-w-[calc(100vw-2rem)] sm:overflow-visible">
           <div className="flex items-center justify-between gap-2">
             <p className={`text-xs font-bold ${style.text}`}>{style.label}</p>
             <button type="button" onClick={() => setOpen(false)} className="text-[#808493]"><X size={14} /></button>
@@ -773,8 +774,8 @@ const AuditResultModal = ({ audit, onClose, onRetry }) => {
   const warnings = report?.metadata?.warnings || [];
   const partial = report?.status === 'partial_failed';
   return (
-    <div className="fixed inset-0 bg-[#2B324B]/40 backdrop-blur-sm flex items-center justify-center z-[60] p-4">
-      <div className="bg-white rounded-3xl w-full max-w-3xl max-h-[88vh] shadow-2xl flex flex-col">
+    <div className="fixed inset-0 bg-[#2B324B]/40 backdrop-blur-sm flex items-end sm:items-center justify-center z-[60] p-0 sm:p-4">
+      <div className="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-3xl max-h-[92vh] sm:max-h-[88vh] shadow-2xl flex flex-col">
         <div className="flex items-center justify-between p-5 border-b border-[#F4F6F8] shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-[#0CAAFF]/10 flex items-center justify-center"><ShieldCheck className="text-[#0CAAFF]" size={22} /></div>
@@ -903,8 +904,8 @@ const AuditResultModal = ({ audit, onClose, onRetry }) => {
 const DeleteConfirmationModal = ({ isOpen, onClose, onConfirm, patientName }) => {
   if (!isOpen) return null;
   return (
-    <div className="fixed inset-0 bg-[#2B324B]/40 backdrop-blur-sm flex items-center justify-center z-[60] p-4">
-      <div className="bg-white rounded-3xl w-full max-w-sm shadow-2xl p-6 text-center">
+    <div className="fixed inset-0 bg-[#2B324B]/40 backdrop-blur-sm flex items-end sm:items-center justify-center z-[60] p-0 sm:p-4">
+      <div className="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-sm shadow-2xl p-6 text-center">
         <div className="w-16 h-16 bg-[#E0565F]/10 rounded-full flex items-center justify-center mx-auto mb-4">
           <AlertTriangle className="text-[#E0565F]" size={32} />
         </div>
@@ -927,8 +928,8 @@ const DeleteConfirmationModal = ({ isOpen, onClose, onConfirm, patientName }) =>
 const RecheckConfirmModal = ({ isOpen, title, message, confirmLabel, onBack, onConfirm }) => {
   if (!isOpen) return null;
   return (
-    <div className="fixed inset-0 bg-[#2B324B]/50 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
-      <div className="bg-white rounded-3xl w-full max-w-md shadow-2xl p-6 text-center">
+    <div className="fixed inset-0 bg-[#2B324B]/50 backdrop-blur-sm flex items-end sm:items-center justify-center z-[100] p-0 sm:p-4">
+      <div className="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md shadow-2xl p-6 text-center">
         <div className="w-16 h-16 bg-[#F5A524]/15 rounded-full flex items-center justify-center mx-auto mb-4">
           <AlertTriangle className="text-[#F5A524]" size={32} />
         </div>
@@ -1121,16 +1122,16 @@ const TermValueTable = ({ title, items, onChange, onDelete, onAddCustom, allowFi
         </button>
       </div>
 
-      <div className={`grid grid-cols-3 ${compact ? 'gap-2' : 'gap-3'}`}>
+      <div className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 ${compact ? 'gap-2' : 'gap-3'}`}>
         {items.map((item) => (
-          <div key={item.id} className="border border-[#F4F6F8] rounded-xl overflow-hidden bg-white">
+          <div key={item.id} className="border border-[#D5E6F7] rounded-2xl overflow-hidden bg-white">
             <input
               type="text"
               value={item.term || ''}
               onChange={(e) => onChange(item.id, 'term', e.target.value)}
               readOnly={Boolean(item.locked)}
               placeholder="Term"
-              className={`w-full text-xs font-semibold text-[#2B324B] bg-[#F4F6F8] px-3 py-1.5 outline-none border-b border-[#F4F6F8] ${item.locked ? 'cursor-default' : 'focus:bg-[#0CAAFF]/10'}`}
+              className={`w-full text-xs font-semibold text-[#4264D0] bg-[#E3F1FD] px-3 py-1.5 outline-none border-b border-[#D5E6F7] ${item.locked ? 'cursor-default' : 'focus:bg-[#0CAAFF]/10'}`}
             />
             <div className="flex items-center">
               <div className="min-w-0 flex-1">
@@ -1173,23 +1174,23 @@ const ExaminationSection = ({ isActive, isCompleted, onExamination, systemicExam
 
   if (isCompleted) {
     return (
-      <div className="mb-6">
-        <div className="mb-3 flex items-center gap-2">
-          <div className="flex items-center gap-2 rounded-full bg-[#28CD85]/10 px-4 py-1.5">
+      <div className="mb-4 rounded-[24px] bg-[#E3F1FD] p-4">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 rounded-full bg-white px-4 py-1.5 shadow-sm">
             <Check size={14} className="text-[#28CD85]" strokeWidth={3} />
             <h3 className="text-sm font-semibold text-[#28CD85]">Examination</h3>
             <Lock size={12} className="ml-1 text-[#28CD85]" />
           </div>
-          <button type="button" onClick={onEdit} className="flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-[#0CAAFF] transition-colors hover:bg-[#0CAAFF]/10">
+          <button type="button" onClick={onEdit} className="flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-[#4264D0] transition-colors hover:bg-white">
             <Edit2 size={12} /> Edit
           </button>
         </div>
         {onExamFindings.length === 0 && systemicFindings.length === 0 ? (
-          <div className="rounded bg-[#F4F6F8]/50 px-2 py-1 text-sm italic text-[#808493]">N/A</div>
+          <div className="rounded-xl bg-white/70 px-3 py-1.5 text-sm italic text-[#808493]">N/A</div>
         ) : (
-          <div className="grid grid-cols-2 gap-2 text-xs">
-            {onExamFindings.length > 0 && <div className="rounded-lg bg-[#F4F6F8]/60 p-2"><span className="font-semibold">O/E: </span>{onExamFindings.map(row => `${row.term}: ${displayTermValue(row)}`).join(' · ')}</div>}
-            {systemicFindings.length > 0 && <div className="rounded-lg bg-[#F4F6F8]/60 p-2"><span className="font-semibold">S/E: </span>{systemicFindings.map(row => `${row.term}: ${displayTermValue(row)}`).join(' · ')}</div>}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            {onExamFindings.length > 0 && <div className="rounded-xl bg-white p-2.5"><span className="font-semibold">O/E: </span>{onExamFindings.map(row => `${row.term}: ${displayTermValue(row)}`).join(' · ')}</div>}
+            {systemicFindings.length > 0 && <div className="rounded-xl bg-white p-2.5"><span className="font-semibold">S/E: </span>{systemicFindings.map(row => `${row.term}: ${displayTermValue(row)}`).join(' · ')}</div>}
           </div>
         )}
       </div>
@@ -1198,7 +1199,7 @@ const ExaminationSection = ({ isActive, isCompleted, onExamination, systemicExam
 
   if (!isActive) {
     return (
-      <div className="mb-6 opacity-40">
+      <div className="mb-4 rounded-[24px] border border-dashed border-[#CBD5E1] p-4 opacity-60">
         <div className="mb-3 flex items-center gap-2">
           <div className="flex items-center gap-2 rounded-full bg-[#F4F6F8] px-4 py-1.5">
             <Lock size={12} className="text-[#808493]" />
@@ -1211,19 +1212,19 @@ const ExaminationSection = ({ isActive, isCompleted, onExamination, systemicExam
   }
 
   return (
-    <div className="mb-4 rounded-2xl border-2 border-[#0CAAFF]/30 bg-white p-3">
+    <div className="mb-4 rounded-[24px] border-2 border-[#0CAAFF] bg-white p-4 shadow-lg shadow-[#0CAAFF]/10">
       <div className="mb-3 flex items-center justify-between">
         <div>
-          <h3 className="inline-block rounded-full bg-[#0CAAFF]/10 px-4 py-1.5 text-sm font-semibold text-[#2B324B]">Examination</h3>
+          <h3 className="inline-block rounded-full bg-[#0CAAFF] px-4 py-1.5 text-sm font-bold text-white">Examination</h3>
           <span className="ml-2 text-xs text-[#808493]">Physician O/E and S/E</span>
         </div>
         <button type="button" onClick={onComplete} className="rounded-full bg-[#28CD85] p-1.5 text-white shadow-md shadow-[#28CD85]/20 transition-colors hover:bg-[#20b075]" title="Save examination">
           <Check size={18} strokeWidth={3} />
         </button>
       </div>
-      <div className="mb-2 flex rounded-xl bg-[#F4F6F8] p-1">
-        <button type="button" onClick={() => setActivePanel('oe')} className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${activePanel === 'oe' ? 'bg-white text-[#0CAAFF] shadow-sm' : 'text-[#808493]'}`}>O/E · General</button>
-        <button type="button" onClick={() => setActivePanel('se')} className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${activePanel === 'se' ? 'bg-white text-[#0CAAFF] shadow-sm' : 'text-[#808493]'}`}>S/E · Systemic</button>
+      <div className="mb-3 flex rounded-full bg-[#E3F1FD] p-1">
+        <button type="button" onClick={() => setActivePanel('oe')} className={`flex-1 rounded-full px-3 py-2 text-xs font-semibold transition-colors ${activePanel === 'oe' ? 'bg-[#0CAAFF] text-white shadow-sm' : 'text-[#4264D0]'}`}>O/E · General</button>
+        <button type="button" onClick={() => setActivePanel('se')} className={`flex-1 rounded-full px-3 py-2 text-xs font-semibold transition-colors ${activePanel === 'se' ? 'bg-[#0CAAFF] text-white shadow-sm' : 'text-[#4264D0]'}`}>S/E · Systemic</button>
       </div>
       {activePanel === 'oe' ? (
         <TermValueTable title="" mode="onExamination" compact items={onExamination} onChange={updateRow(setOnExamination)} onDelete={deleteRow(setOnExamination)} onAddCustom={addRow(setOnExamination)} />
@@ -1783,34 +1784,34 @@ const SequentialSection = ({ title, sectionKey, items, isActive, isCompleted, on
   if (isCompleted) {
     const hasContent = sectionHasContent(sectionKey, items);
     return (
-      <div className="mb-6">
-        <div className="flex items-center gap-2 mb-3">
-          <div className="flex items-center gap-2 bg-[#28CD85]/10 px-4 py-1.5 rounded-full">
+      <div className="mb-4 rounded-[24px] bg-[#E3F1FD] p-4">
+        <div className="flex flex-wrap items-center gap-2 mb-3">
+          <div className="flex items-center gap-2 bg-white px-4 py-1.5 rounded-full shadow-sm">
             <Check size={14} className="text-[#28CD85]" strokeWidth={3} />
             <h3 className="text-sm font-semibold text-[#28CD85]">{title}</h3>
             <Lock size={12} className="text-[#28CD85] ml-1" />
           </div>
-          <button type="button" onClick={onEdit} className="text-[#0CAAFF] hover:bg-[#0CAAFF]/10 px-2 py-1 rounded-full transition-colors text-xs font-medium flex items-center gap-1">
+          <button type="button" onClick={onEdit} className="text-[#4264D0] hover:bg-white px-3 py-1.5 rounded-full transition-colors text-xs font-semibold flex items-center gap-1">
             <Edit2 size={12} /> Edit
           </button>
           {LIVE_AUDIT_DOMAINS[sectionKey] && <SectionAuditBadge audit={liveAudit} onRetry={onAuditRetry} section={sectionKey} />}
         </div>
         <div className="pl-2 space-y-1">
           {!hasContent ? (
-            <div className="text-sm text-[#808493] py-1 px-2 bg-[#F4F6F8]/50 rounded italic">N/A</div>
+            <div className="text-sm text-[#808493] py-1.5 px-3 bg-white/70 rounded-xl italic">N/A</div>
           ) : (
             items.map((item) => {
               if (isRx) {
                 const formatted = [rxName(item), item.dosage, item.duration, item.instruction].filter(Boolean).join(' — ');
                 if (!formatted) return null;
-                return <div key={item.id} className="text-sm text-[#2B324B] py-1 px-2 bg-[#F4F6F8]/50 rounded">℞ {formatted}</div>;
+                return <div key={item.id} className="text-sm text-[#2B324B] py-1.5 px-3 bg-white rounded-xl">℞ {formatted}</div>;
               }
               if (!item.text) return null;
-              return <div key={item.id} className="text-sm text-[#2B324B] py-1 px-2 bg-[#F4F6F8]/50 rounded">• {item.text}</div>;
+              return <div key={item.id} className="text-sm text-[#2B324B] py-1.5 px-3 bg-white rounded-xl">• {item.text}</div>;
             })
           )}
           {sectionKey === 'advice' && realItems(followUpItems).length > 0 && (
-            <div className="mt-2 border-t border-[#DDE1E7] pt-2 text-sm text-[#2B324B]">
+            <div className="mt-2 border-t border-[#C9E4FB] pt-2 text-sm text-[#2B324B]">
               {realItems(followUpItems).map(item => <div key={item.id} className="px-2 py-1"><span className="font-bold">Follow-up:</span> {item.text}</div>)}
             </div>
           )}
@@ -1821,7 +1822,7 @@ const SequentialSection = ({ title, sectionKey, items, isActive, isCompleted, on
 
   if (!isActive) {
     return (
-      <div className="mb-6 opacity-40">
+      <div className="mb-4 rounded-[24px] border border-dashed border-[#CBD5E1] p-4 opacity-60">
         <div className="flex items-center gap-2 mb-3">
           <div className="flex items-center gap-2 bg-[#F4F6F8] px-4 py-1.5 rounded-full">
             <Lock size={12} className="text-[#808493]" />
@@ -1834,9 +1835,9 @@ const SequentialSection = ({ title, sectionKey, items, isActive, isCompleted, on
   }
 
   return (
-    <div className="mb-6 border-2 border-[#0CAAFF]/30 rounded-2xl p-4 bg-white">
-      <div className="flex items-center justify-between mb-3">
-        <h3 className="text-sm font-semibold text-[#2B324B] bg-[#0CAAFF]/10 px-4 py-1.5 rounded-full">{title}</h3>
+    <div className="mb-4 rounded-[24px] border-2 border-[#0CAAFF] bg-white p-4 shadow-lg shadow-[#0CAAFF]/10 sm:p-5">
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <h3 className="text-sm font-bold text-white bg-[#0CAAFF] px-4 py-1.5 rounded-full">{title}</h3>
         <div className="flex items-center gap-2">
           {LIVE_AUDIT_DOMAINS[sectionKey] && <SectionAuditBadge audit={liveAudit} onRetry={onAuditRetry} section={sectionKey} />}
           <button type="button" onClick={onAdd} className="text-[#0CAAFF] hover:bg-[#0CAAFF]/10 p-1.5 rounded-full transition-colors" title="Add Item">
@@ -1853,15 +1854,15 @@ const SequentialSection = ({ title, sectionKey, items, isActive, isCompleted, on
             return (
               <div key={item.id} className="group flex gap-3 items-start text-sm">
                 <span className="text-[#808493] mt-2">•</span>
-                <div className="flex-1 grid grid-cols-2 gap-2">
+                <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <MedicineInput item={item} onPatch={onPatch} />
                   <FrequencyInput value={item.dosage} form={item.form} onChange={(v) => onChange(item.id, 'dosage', v)} />
                   <DurationInput value={item.duration} onChange={(v) => onChange(item.id, 'duration', v)} />
-                  <div className="col-span-2">
+                  <div className="sm:col-span-2">
                     <InstructionInput value={item.instruction} form={item.form} onChange={(v) => onChange(item.id, 'instruction', v)} />
                   </div>
                 </div>
-                <button type="button" onClick={() => onDelete(item.id)} className="text-[#E0565F] opacity-0 group-hover:opacity-100 p-1 hover:bg-[#E0565F]/10 rounded transition-all mt-1"><Trash2 size={16} /></button>
+                <button type="button" onClick={() => onDelete(item.id)} className="text-[#E0565F] lg:opacity-0 lg:group-hover:opacity-100 p-1 hover:bg-[#E0565F]/10 rounded transition-all mt-1"><Trash2 size={16} /></button>
               </div>
             );
           }
@@ -1872,7 +1873,7 @@ const SequentialSection = ({ title, sectionKey, items, isActive, isCompleted, on
                   <span className="text-[#808493] mt-1 text-xs">•</span>
                   <DiagnosisInput item={item} onPatch={onPatch} />
                 </div>
-                <button type="button" onClick={() => onDelete(item.id)} className="text-[#E0565F] opacity-0 group-hover:opacity-100 p-1 hover:bg-[#E0565F]/10 rounded transition-all ml-2"><Trash2 size={16} /></button>
+                <button type="button" onClick={() => onDelete(item.id)} className="text-[#E0565F] lg:opacity-0 lg:group-hover:opacity-100 p-1 hover:bg-[#E0565F]/10 rounded transition-all ml-2"><Trash2 size={16} /></button>
               </div>
             );
           }
@@ -1883,7 +1884,7 @@ const SequentialSection = ({ title, sectionKey, items, isActive, isCompleted, on
                   <span className="mt-1 text-xs text-[#808493]">•</span>
                   <InvestigationInput value={item.text} onChange={(value) => onChange(item.id, 'text', value)} />
                 </div>
-                <button type="button" onClick={() => onDelete(item.id)} className="ml-2 rounded p-1 text-[#E0565F] opacity-0 transition-all hover:bg-[#E0565F]/10 group-hover:opacity-100"><Trash2 size={16} /></button>
+                <button type="button" onClick={() => onDelete(item.id)} className="ml-2 rounded p-1 text-[#E0565F] transition-all hover:bg-[#E0565F]/10 lg:opacity-0 lg:group-hover:opacity-100"><Trash2 size={16} /></button>
               </div>
             );
           }
@@ -1896,7 +1897,7 @@ const SequentialSection = ({ title, sectionKey, items, isActive, isCompleted, on
                     <AdviceInput value={item.text} onChange={(value) => onChange(item.id, 'text', value)} />
                   </div>
                 </div>
-                <button type="button" onClick={() => onDelete(item.id)} className="text-[#E0565F] opacity-0 group-hover:opacity-100 p-1 hover:bg-[#E0565F]/10 rounded transition-all ml-2"><Trash2 size={16} /></button>
+                <button type="button" onClick={() => onDelete(item.id)} className="text-[#E0565F] lg:opacity-0 lg:group-hover:opacity-100 p-1 hover:bg-[#E0565F]/10 rounded transition-all ml-2"><Trash2 size={16} /></button>
               </div>
             );
           }
@@ -1907,7 +1908,7 @@ const SequentialSection = ({ title, sectionKey, items, isActive, isCompleted, on
                   <span className="text-[#808493] mt-1 text-xs">•</span>
                   <FollowUpInput value={item.text} onChange={(value) => onChange(item.id, 'text', value)} />
                 </div>
-                <button type="button" onClick={() => onDelete(item.id)} className="text-[#E0565F] opacity-0 group-hover:opacity-100 p-1 hover:bg-[#E0565F]/10 rounded transition-all ml-2"><Trash2 size={16} /></button>
+                <button type="button" onClick={() => onDelete(item.id)} className="text-[#E0565F] lg:opacity-0 lg:group-hover:opacity-100 p-1 hover:bg-[#E0565F]/10 rounded transition-all ml-2"><Trash2 size={16} /></button>
               </div>
             );
           }
@@ -1917,12 +1918,12 @@ const SequentialSection = ({ title, sectionKey, items, isActive, isCompleted, on
                 <span className="text-[#808493] mt-1 text-xs">•</span>
                 <input type="text" value={item.text} placeholder="Type here..." onChange={(e) => onChange(item.id, 'text', e.target.value)} className="bg-transparent border-b border-transparent hover:border-[#F4F6F8] focus:border-[#0CAAFF] outline-none text-sm text-[#2B324B] w-full pb-1 transition-colors" />
               </div>
-              <button type="button" onClick={() => onDelete(item.id)} className="text-[#E0565F] opacity-0 group-hover:opacity-100 p-1 hover:bg-[#E0565F]/10 rounded transition-all ml-2"><Trash2 size={16} /></button>
+              <button type="button" onClick={() => onDelete(item.id)} className="text-[#E0565F] lg:opacity-0 lg:group-hover:opacity-100 p-1 hover:bg-[#E0565F]/10 rounded transition-all ml-2"><Trash2 size={16} /></button>
             </div>
           );
         })}
         {sectionKey === 'advice' && (
-          <div className="mt-4 rounded-xl bg-[#F4F6F8]/70 p-3">
+          <div className="mt-4 rounded-2xl bg-[#E3F1FD] p-3">
             <div className="mb-3 flex items-center justify-between">
               <div>
                 <p className="text-xs font-bold text-[#2B324B]">Follow-up plan</p>
@@ -1934,7 +1935,7 @@ const SequentialSection = ({ title, sectionKey, items, isActive, isCompleted, on
                 <div key={item.id} className="group flex items-start gap-2">
                   <span className="mt-1 text-xs text-[#808493]">•</span>
                   <FollowUpInput value={item.text} onChange={value => onChangeFollowUp(item.id, 'text', value)} />
-                  <button type="button" onClick={() => onDeleteFollowUp(item.id)} className="rounded p-1 text-[#E0565F] opacity-0 transition-all hover:bg-[#E0565F]/10 group-hover:opacity-100"><Trash2 size={16} /></button>
+                  <button type="button" onClick={() => onDeleteFollowUp(item.id)} className="rounded p-1 text-[#E0565F] transition-all hover:bg-[#E0565F]/10 lg:opacity-0 lg:group-hover:opacity-100"><Trash2 size={16} /></button>
                 </div>
               ))}
             </div>
@@ -1996,8 +1997,8 @@ const AddPrescriptionModal = ({ isOpen, onClose, onSave, patient }) => {
   const canContinueClinical = !obstetricDemographicConflict;
 
   return (
-    <div className="fixed inset-0 bg-[#2B324B]/40 backdrop-blur-sm flex items-center justify-center z-[80] p-4">
-      <div className="bg-white rounded-3xl w-full max-w-4xl shadow-2xl overflow-hidden flex flex-col max-h-[95vh]">
+    <div className="fixed inset-0 bg-[#2B324B]/40 backdrop-blur-sm flex items-end sm:items-center justify-center z-[80] p-0 sm:p-4">
+      <div className="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-4xl shadow-2xl overflow-hidden flex flex-col max-h-[95vh]">
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#F4F6F8]">
           <div className="flex items-center gap-3">
             <Activity className="text-[#0CAAFF]" size={20} />
@@ -2009,12 +2010,12 @@ const AddPrescriptionModal = ({ isOpen, onClose, onSave, patient }) => {
           <button type="button" onClick={onClose} className="p-1.5 bg-[#E0565F]/10 text-[#E0565F] rounded-full hover:bg-[#E0565F]/20 transition-colors"><X size={18} /></button>
         </div>
 
-        <div className="p-6 overflow-y-auto custom-scrollbar flex-1 bg-[#F4F6F8]/50">
-          <div className="bg-white p-6 rounded-2xl border border-[#F4F6F8] mb-6 shadow-sm">
+        <div className="p-3 sm:p-6 overflow-y-auto custom-scrollbar flex-1 bg-[#F4F6F8]/50">
+          <div className="bg-white p-4 sm:p-6 rounded-2xl border border-[#F4F6F8] mb-6 shadow-sm">
             <h3 className="text-sm font-bold text-[#2B324B] mb-4 flex items-center gap-2"><Activity size={16} className="text-[#0CAAFF]" /> Health Screening</h3>
 
-            <div className="grid grid-cols-4 gap-4 mb-6">
-              <div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+              <div className="col-span-2 md:col-span-1">
                 <label className="block text-sm font-medium text-[#2B324B] mb-1">Height</label>
                 <div className="flex border border-[#F4F6F8] rounded-xl overflow-hidden bg-white">
                   <input type="text" placeholder="feet" value={formData.heightFeet} onChange={(e) => handleChange('heightFeet', e.target.value)} className="w-1/2 px-3 py-2 outline-none border-r border-[#F4F6F8] text-sm text-[#2B324B]" />
@@ -2060,7 +2061,7 @@ const AddPrescriptionModal = ({ isOpen, onClose, onSave, patient }) => {
                   <div key={item.id} className="group flex items-center gap-2">
                     <span className="text-xs text-[#808493]">•</span>
                     <input type="text" value={item.text} onChange={(e) => handleChangeNoteRow('ancPncNotes', item.id, e.target.value)} placeholder="e.g., gravida/para, gestational age, fetal movement, postnatal status" className="w-full rounded-xl border border-[#E5E8EE] bg-white px-3 py-2 text-sm text-[#2B324B] outline-none focus:border-[#0CAAFF]" />
-                    <button type="button" onClick={() => handleDeleteNoteRow('ancPncNotes', item.id)} className="rounded-full p-1.5 text-[#E0565F] opacity-0 transition-all hover:bg-[#E0565F]/10 group-hover:opacity-100" title="Remove note"><Trash2 size={15} /></button>
+                    <button type="button" onClick={() => handleDeleteNoteRow('ancPncNotes', item.id)} className="rounded-full p-1.5 text-[#E0565F] transition-all hover:bg-[#E0565F]/10 lg:opacity-0 lg:group-hover:opacity-100" title="Remove note"><Trash2 size={15} /></button>
                   </div>
                 ))}
               </div>
@@ -2080,7 +2081,7 @@ const AddPrescriptionModal = ({ isOpen, onClose, onSave, patient }) => {
               allowFiles
             />
 
-            <div className="grid grid-cols-2 gap-4 mt-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6">
               <div>
                 <label className="block text-sm font-medium text-[#2B324B] mb-1">Referred By</label>
                 <div className="relative">
@@ -2143,8 +2144,8 @@ const EditPatientModal = ({ isOpen, onClose, onSave, initialData }) => {
   const canSave = demographicErrors.length === 0;
 
   return (
-    <div className="fixed inset-0 bg-[#2B324B]/40 backdrop-blur-sm flex items-center justify-center z-[80] p-4">
-      <div className="bg-white rounded-3xl w-full max-w-3xl shadow-2xl overflow-hidden flex flex-col max-h-[95vh]">
+    <div className="fixed inset-0 bg-[#2B324B]/40 backdrop-blur-sm flex items-end sm:items-center justify-center z-[80] p-0 sm:p-4">
+      <div className="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-3xl shadow-2xl overflow-hidden flex flex-col max-h-[95vh]">
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#F4F6F8]">
           <div className="flex items-center gap-2">
             <UserPlus className="text-[#0CAAFF]" size={20} />
@@ -2153,8 +2154,8 @@ const EditPatientModal = ({ isOpen, onClose, onSave, initialData }) => {
           <button type="button" onClick={onClose} className="p-1.5 bg-[#E0565F]/10 text-[#E0565F] rounded-full hover:bg-[#E0565F]/20 transition-colors"><X size={18} /></button>
         </div>
 
-        <div className="p-6 overflow-y-auto custom-scrollbar flex-1 bg-[#F4F6F8]/50">
-          <div className="bg-white p-6 rounded-2xl border border-[#F4F6F8] shadow-sm">
+        <div className="p-3 sm:p-6 overflow-y-auto custom-scrollbar flex-1 bg-[#F4F6F8]/50">
+          <div className="bg-white p-4 sm:p-6 rounded-2xl border border-[#F4F6F8] shadow-sm">
             <h3 className="text-sm font-bold text-[#2B324B] mb-4 flex items-center gap-2"><UserCheck size={16} className="text-[#0CAAFF]" /> Personal Information</h3>
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
@@ -2189,7 +2190,7 @@ const EditPatientModal = ({ isOpen, onClose, onSave, initialData }) => {
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-6 mb-6">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-6">
               <div>
                 <label className="block text-sm font-medium text-[#2B324B] mb-1">Address</label>
                 <input type="text" placeholder="Full address" value={formData.address} onChange={(e) => handleChange('address', e.target.value)} className="w-full border border-[#F4F6F8] rounded-xl px-4 py-2 text-[#2B324B] focus:ring-2 focus:ring-[#0CAAFF]/20 focus:border-[#0CAAFF] outline-none" />
@@ -2207,7 +2208,7 @@ const EditPatientModal = ({ isOpen, onClose, onSave, initialData }) => {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-6 mb-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
               <div>
                 <label className="block text-sm font-medium text-[#2B324B] mb-1">Blood Group</label>
                 <div className="flex flex-wrap gap-2">
@@ -2279,8 +2280,8 @@ const PrescriptionPreviewModal = ({ isOpen, onClose, onSave, patient, clinical, 
   const NA = <span className="text-[#808493] text-sm italic">N/A</span>;
 
   return (
-    <div className="fixed inset-0 bg-[#2B324B]/60 backdrop-blur-sm flex items-center justify-center z-[70] p-4">
-      <div className="bg-[#F4F6F8] rounded-3xl w-full max-w-5xl shadow-2xl overflow-hidden flex flex-col max-h-[94vh]">
+    <div className="fixed inset-0 bg-[#2B324B]/60 backdrop-blur-sm flex items-end sm:items-center justify-center z-[70] p-0 sm:p-4">
+      <div className="bg-[#F4F6F8] rounded-t-3xl sm:rounded-3xl w-full max-w-5xl shadow-2xl overflow-hidden flex flex-col max-h-[94vh]">
         <div className="flex items-center justify-between px-5 py-4 bg-white border-b border-[#E8EBF0] shrink-0">
           <div>
             <h2 className="text-lg font-bold text-[#2B324B]">{mode === 'view' ? 'Previous Prescription' : 'Prescription Print Preview'}</h2>
@@ -2416,8 +2417,8 @@ const VisitSummaryModal = ({ isOpen, onClose, visit, patient }) => {
   const renderTermRow = (hs) => <TermChip key={hs.id} row={hs} />;
 
   return (
-    <div className="fixed inset-0 bg-[#2B324B]/60 backdrop-blur-sm flex items-center justify-center z-[70] p-4">
-      <div className="bg-white rounded-3xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 bg-[#2B324B]/60 backdrop-blur-sm flex items-end sm:items-center justify-center z-[70] p-0 sm:p-4">
+      <div className="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#F4F6F8] bg-[#F4F6F8]/50">
           <div>
             <h2 className="text-lg font-bold text-[#2B324B]">Visit Summary</h2>
@@ -2569,8 +2570,8 @@ const ClinicalExamSummaryModal = ({ isOpen, onClose, patient, onViewVisit }) => 
   const hasAnything = hasHeight || patient.weight || healthScreening.length || ancNotes.length || previousVisits.length;
 
   return (
-    <div className="fixed inset-0 bg-[#2B324B]/60 backdrop-blur-sm flex items-center justify-center z-[70] p-4" onClick={onClose}>
-      <div className="bg-white rounded-3xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 bg-[#2B324B]/60 backdrop-blur-sm flex items-end sm:items-center justify-center z-[70] p-0 sm:p-4" onClick={onClose}>
+      <div className="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#F4F6F8] bg-[#F4F6F8]/50">
           <div className="flex items-center gap-3">
             <Activity className="text-[#0CAAFF]" size={20} />
@@ -2582,7 +2583,7 @@ const ClinicalExamSummaryModal = ({ isOpen, onClose, patient, onViewVisit }) => 
           <button type="button" onClick={onClose} className="p-2 bg-[#E0565F]/10 text-[#E0565F] rounded-full hover:bg-[#E0565F]/20 transition-colors"><X size={18} /></button>
         </div>
 
-        <div className="p-6 overflow-y-auto custom-scrollbar flex-1 space-y-4">
+        <div className="p-3 sm:p-6 overflow-y-auto custom-scrollbar flex-1 space-y-4">
           {!hasAnything ? (
             <p className="text-sm text-[#808493] italic text-center py-6">No health-screening data or previous visits are available.</p>
           ) : (
@@ -2659,8 +2660,8 @@ const LabResultsModal = ({ isOpen, onClose, patient }) => {
   ].filter(group => group.rows.length > 0);
 
   return (
-    <div className="fixed inset-0 bg-[#2B324B]/60 backdrop-blur-sm flex items-center justify-center z-[70] p-4" onClick={onClose}>
-      <div className="bg-white rounded-3xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 bg-[#2B324B]/60 backdrop-blur-sm flex items-end sm:items-center justify-center z-[70] p-0 sm:p-4" onClick={onClose}>
+      <div className="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#F4F6F8] bg-[#F4F6F8]/50">
           <div className="flex items-center gap-3">
             <FileText className="text-[#4264D0]" size={20} />
@@ -2671,7 +2672,7 @@ const LabResultsModal = ({ isOpen, onClose, patient }) => {
           </div>
           <button type="button" onClick={onClose} className="p-2 bg-[#E0565F]/10 text-[#E0565F] rounded-full hover:bg-[#E0565F]/20"><X size={18} /></button>
         </div>
-        <div className="p-6 overflow-y-auto custom-scrollbar flex-1 space-y-4">
+        <div className="p-3 sm:p-6 overflow-y-auto custom-scrollbar flex-1 space-y-4">
           {groups.length === 0 ? <p className="text-sm text-[#808493] italic text-center py-8">No laboratory results or reports are available.</p> : groups.map(group => (
             <section key={group.id} className="bg-[#F4F6F8] rounded-2xl p-4">
               <h3 className="text-xs font-bold text-[#4264D0] uppercase tracking-wider mb-2">{group.title}</h3>
@@ -2701,41 +2702,99 @@ const LabResultsModal = ({ isOpen, onClose, patient }) => {
 // ==========================================
 // SIDEBAR
 // ==========================================
-const Sidebar = ({ onNavigateHome }) => (
-  <div className="w-20 bg-white rounded-3xl flex flex-col items-center py-6 shadow-sm border border-[#F4F6F8] shrink-0 h-full">
-    <div className="mb-8">
-      <div className="w-10 h-10 bg-[#0CAAFF] text-white rounded-lg flex items-center justify-center font-bold text-xl">dr+</div>
-    </div>
-    <div className="flex-1 flex flex-col gap-6">
-      {[Home, Calendar, FileText, User].map((Icon, idx) => (
-        <button type="button" key={idx} onClick={idx === 2 ? onNavigateHome : undefined} className={`p-3 rounded-2xl transition-all duration-200 ${idx === 2 ? 'bg-[#0CAAFF] text-white shadow-md' : 'text-[#808493] hover:text-[#0CAAFF] hover:bg-[#0CAAFF]/10'}`}>
-          <Icon size={20} />
-        </button>
-      ))}
-    </div>
-    <div className="flex flex-col gap-6 mt-auto">
-      <button type="button" className="p-3 text-[#808493] hover:text-[#0CAAFF]"><Settings size={20} /></button>
-      <button type="button" className="p-3 text-[#808493] hover:text-[#E0565F]"><LogOut size={20} /></button>
-    </div>
+const NAV_ITEMS = [
+  { key: 'dashboard', label: 'Home', icon: Home },
+  { key: 'patients', label: 'Patients', icon: Users },
+  { key: 'prescription', label: 'Prescription', icon: FileText },
+];
+
+const BrandMark = ({ size = 44 }) => (
+  <div className="flex items-center justify-center rounded-xl bg-gradient-to-br from-[#0CAAFF] to-[#4264D0] text-white shadow-md shadow-[#0CAAFF]/30" style={{ width: size, height: size }}>
+    <Stethoscope size={size * 0.5} strokeWidth={2.2} />
   </div>
+);
+
+const Sidebar = ({ currentPage, onNavigate, canOpenPrescription }) => (
+  <nav className="hidden lg:flex w-[104px] shrink-0 flex-col items-center pb-8 pt-6">
+    <div className="flex flex-1 flex-col items-center gap-5">
+      {NAV_ITEMS.map(({ key, label, icon: Icon }) => {
+        const active = currentPage === key;
+        const disabled = key === 'prescription' && !canOpenPrescription;
+        return (
+          <button
+            type="button"
+            key={key}
+            title={disabled ? 'Start a prescription from a patient record' : label}
+            disabled={disabled}
+            onClick={() => onNavigate(key)}
+            className={`flex h-14 w-14 items-center justify-center rounded-full transition-all duration-200 ${active
+              ? 'bg-[#0CAAFF] text-white shadow-lg shadow-[#0CAAFF]/40'
+              : disabled
+                ? 'bg-white/70 text-[#C3C7D0] cursor-not-allowed'
+                : 'bg-white text-[#808493] shadow-sm hover:text-[#0CAAFF] hover:shadow-md'}`}
+          >
+            <Icon size={22} />
+          </button>
+        );
+      })}
+    </div>
+    <div className="flex flex-col items-center gap-5">
+      <button type="button" title="Settings" className="flex h-14 w-14 items-center justify-center rounded-full bg-white text-[#808493] shadow-sm hover:text-[#0CAAFF]"><Settings size={22} /></button>
+      <button type="button" title="Log out" className="flex h-14 w-14 items-center justify-center rounded-full bg-white text-[#808493] shadow-sm hover:text-[#E0565F]"><LogOut size={22} /></button>
+    </div>
+  </nav>
+);
+
+// Phone and tablet: the side rail becomes a bottom tab bar.
+const MobileNav = ({ currentPage, onNavigate, canOpenPrescription }) => (
+  <nav className="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-[#E6EAF0] bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur">
+    <div className="mx-auto flex max-w-md items-center justify-around">
+      {NAV_ITEMS.map(({ key, label, icon: Icon }) => {
+        const active = currentPage === key;
+        const disabled = key === 'prescription' && !canOpenPrescription;
+        return (
+          <button
+            type="button"
+            key={key}
+            disabled={disabled}
+            onClick={() => onNavigate(key)}
+            className={`flex min-w-[72px] flex-col items-center gap-1 rounded-2xl px-3 py-1.5 text-[11px] font-semibold transition-colors ${active ? 'text-[#0CAAFF]' : disabled ? 'text-[#C3C7D0]' : 'text-[#808493]'}`}
+          >
+            <span className={`flex h-9 w-9 items-center justify-center rounded-full ${active ? 'bg-[#0CAAFF] text-white shadow-md shadow-[#0CAAFF]/40' : ''}`}>
+              <Icon size={19} />
+            </span>
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  </nav>
 );
 
 // ==========================================
 // TOP NAVBAR
 // ==========================================
-const TopNav = () => (
-  <header className="flex items-center justify-between bg-white rounded-3xl px-6 py-4 shadow-sm border border-[#F4F6F8] shrink-0">
-    <div className="flex-1 max-w-xl relative">
-      <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-[#808493]" size={18} />
-      <input type="text" placeholder="Search for appointment, patient, medicine etc..." className="w-full bg-[#F4F6F8] border border-transparent rounded-full py-2.5 pl-12 pr-4 text-sm text-[#2B324B] focus:border-[#0CAAFF] focus:bg-white outline-none transition-colors" />
+const TopNav = ({ onHome }) => (
+  <header className="flex shrink-0 items-center gap-3 px-4 pb-3 pt-4 lg:gap-6 lg:px-0 lg:pb-5 lg:pt-6 lg:pr-8">
+    <button type="button" onClick={onHome} className="flex shrink-0 items-center gap-2.5 lg:w-[104px] lg:justify-center" title="Home">
+      <BrandMark size={44} />
+      <span className="text-lg font-extrabold tracking-tight text-[#2B324B] lg:hidden">Prescribe<span className="text-[#0CAAFF]">X</span></span>
+    </button>
+    <div className="relative hidden max-w-xl flex-1 md:block">
+      <input type="text" placeholder="Search for appointment, patient, medicine etc..." className="w-full rounded-full border border-transparent bg-white py-3.5 pl-6 pr-14 text-sm text-[#2B324B] shadow-sm outline-none transition-colors placeholder:text-[#9BA0AE] focus:border-[#0CAAFF]" />
+      <Search className="absolute right-5 top-1/2 -translate-y-1/2 text-[#2B324B]" size={20} />
     </div>
-    <div className="flex items-center gap-6 ml-6">
-      <button type="button" className="relative p-2 text-[#808493] hover:text-[#0CAAFF]"><Bell size={20} /></button>
+    <div className="ml-auto flex items-center gap-3 lg:gap-5">
+      <button type="button" className="relative flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#2B324B] shadow-sm hover:text-[#0CAAFF] lg:h-14 lg:w-14" title="Notifications">
+        <Bell size={20} />
+        <span className="absolute right-3 top-3 h-2 w-2 rounded-full bg-[#E0565F] lg:right-4 lg:top-4" />
+      </button>
+      <div className="hidden h-10 w-px bg-[#DDE1E7] lg:block" />
       <a href={DOCTOR_PROFILE.pilot ? '/pilot/profile' : undefined} title={DOCTOR_PROFILE.pilot ? 'Edit your profile' : undefined}
-        className={`flex items-center gap-3 border-l pl-6 border-[#F4F6F8] ${DOCTOR_PROFILE.pilot ? 'cursor-pointer hover:opacity-80' : ''}`}>
+        className={`flex items-center gap-3 rounded-full bg-white p-1 shadow-sm lg:py-1.5 lg:pl-1.5 lg:pr-6 ${DOCTOR_PROFILE.pilot ? 'cursor-pointer hover:opacity-80' : ''}`}>
         <Avatar name={DOCTOR_PROFILE.name} size={40} />
-        <div className="hidden md:block">
-          <h4 className="text-sm font-semibold text-[#2B324B]">{DOCTOR_PROFILE.name}</h4>
+        <div className="hidden lg:block">
+          <h4 className="text-sm font-bold text-[#2B324B]">{DOCTOR_PROFILE.name}</h4>
           <p className="text-xs text-[#808493]">{DOCTOR_PROFILE.speciality}</p>
         </div>
       </a>
@@ -2746,37 +2805,283 @@ const TopNav = () => (
 // ==========================================
 // DASHBOARD
 // ==========================================
-const DashboardPage = ({ onAddNew, onFindPatient }) => (
-  <div className="flex-1 flex items-center justify-center gap-12">
-    <div className="flex flex-col rounded-3xl overflow-hidden shadow-sm border border-[#F4F6F8] w-80 bg-white">
-      <div className="bg-[#0CAAFF]/10 h-48 relative flex items-center justify-center">
-        <div className="relative">
-          <FolderHeart size={80} className="text-[#0CAAFF] opacity-20 absolute -top-4 -left-6" />
-          <FileText size={100} className="text-[#0CAAFF] relative z-10" />
-        </div>
-      </div>
-      <div className="p-6 text-center">
-        <h3 className="text-lg font-bold text-[#2B324B] mb-2">Add New Patient</h3>
-        <p className="text-xs text-[#808493] mb-6">Create a new patient profile and start a prescription.</p>
-        <button type="button" onClick={onAddNew} className="bg-[#0CAAFF] hover:bg-[#4264D0] text-white px-8 py-2.5 rounded-full font-medium text-sm transition-colors shadow-md shadow-[#0CAAFF]/20">Add Patient</button>
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+// Every saved visit of every patient, with its date (visits without a readable date are left out of the charts).
+const collectVisits = (patients) => patients.flatMap(patient =>
+  (patient.visitHistory || []).map(visit => ({ patient, visit, date: visitDateOf(visit) })).filter(v => v.date)
+);
+
+const PillSelect = ({ value, onChange, options }) => (
+  <div className="relative">
+    <select value={value} onChange={(e) => onChange(e.target.value)} className="appearance-none rounded-full bg-white py-2 pl-4 pr-9 text-sm font-medium text-[#2B324B] shadow-sm outline-none focus:ring-2 focus:ring-[#0CAAFF]/30">
+      {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+    </select>
+    <ChevronDown size={14} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[#2B324B]" />
+  </div>
+);
+
+const VisitLineChart = ({ points, highlight }) => {
+  const W = 480, H = 300, padL = 34, padR = 14, padT = 56, padB = 34;
+  const max = Math.max(4, ...points.map(p => p.value));
+  const step = Math.ceil(max / 4);
+  const top = step * 4;
+  const x = (i) => padL + (points.length === 1 ? 0 : (i * (W - padL - padR)) / (points.length - 1));
+  const y = (v) => padT + (H - padT - padB) * (1 - v / top);
+  const path = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ');
+  const hi = Math.min(Math.max(highlight, 0), points.length - 1);
+  const hx = x(hi), hy = y(points[hi]?.value || 0);
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="Visits per month">
+      {[0, 1, 2, 3, 4].map(i => (
+        <g key={i}>
+          <line x1={padL} x2={W - padR} y1={y(step * i)} y2={y(step * i)} stroke="#9CB4D8" strokeDasharray="4 6" strokeWidth="1" opacity="0.6" />
+          <text x={padL - 12} y={y(step * i) + 4} textAnchor="end" fontSize="14" fill="#808493">{step * i}</text>
+        </g>
+      ))}
+      <line x1={hx} x2={hx} y1={hy} y2={H - padB} stroke="#4264D0" strokeDasharray="4 5" strokeWidth="1.5" />
+      <path d={path} fill="none" stroke="#2F7BEA" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
+      {points.map((p, i) => (
+        <circle key={p.label} cx={x(i)} cy={y(p.value)} r={i === hi ? 7 : 4.5} fill={i === hi ? '#fff' : '#2F7BEA'} stroke="#2F7BEA" strokeWidth={i === hi ? 3 : 0} />
+      ))}
+      {points.map((p, i) => (
+        <text key={`l-${p.label}`} x={x(i)} y={H - 8} textAnchor="middle" fontSize="14" fill={i === hi ? '#4264D0' : '#808493'} fontWeight={i === hi ? 700 : 400}>{p.label}</text>
+      ))}
+      <g transform={`translate(${Math.min(Math.max(hx - 150, padL), W - padR - 130)}, ${Math.max(hy - 52, 2)})`}>
+        <rect width="130" height="36" rx="18" fill="#fff" filter="drop-shadow(0 4px 10px rgba(43,50,75,0.12))" />
+        <text x="18" y="23" fontSize="14" fill="#808493">Visits</text>
+        <text x="112" y="23" fontSize="14" fill="#4264D0" fontWeight="700" textAnchor="end">{points[hi]?.value || 0}</text>
+      </g>
+    </svg>
+  );
+};
+
+const GenderDonut = ({ segments, total }) => {
+  const R = 62, C = 2 * Math.PI * R;
+  let offset = 0;
+  return (
+    <div className="relative mx-auto h-[168px] w-[168px]">
+      <svg viewBox="0 0 168 168" className="h-full w-full -rotate-90">
+        <circle cx="84" cy="84" r={R} fill="none" stroke="#DDEBFA" strokeWidth="18" />
+        {total > 0 && segments.map(s => {
+          const len = (s.value / total) * C;
+          const el = <circle key={s.label} cx="84" cy="84" r={R} fill="none" stroke={s.color} strokeWidth="18" strokeDasharray={`${len} ${C - len}`} strokeDashoffset={-offset} />;
+          offset += len;
+          return el;
+        })}
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-xs text-[#808493]">Patients</span>
+        <span className="text-2xl font-bold text-[#2B324B]">{total}</span>
       </div>
     </div>
-    <div className="flex flex-col rounded-3xl overflow-hidden shadow-sm border border-[#F4F6F8] w-80 bg-white">
-      <div className="bg-[#0CAAFF]/10 h-48 relative flex items-center justify-center">
-        <div className="relative">
-          <FileText size={80} className="text-[#0CAAFF]/40 absolute -top-4 -left-10 rotate-12" />
-          <FileText size={80} className="text-[#0CAAFF]/40 absolute -bottom-4 -right-10 -rotate-12" />
-          <SearchIcon size={100} className="text-[#0CAAFF] relative z-10" />
-        </div>
-      </div>
-      <div className="p-6 text-center">
-        <h3 className="text-lg font-bold text-[#2B324B] mb-2">Find Patient</h3>
-        <p className="text-xs text-[#808493] mb-6">Search existing records by name, serial number, or contact.</p>
-        <button type="button" onClick={onFindPatient} className="bg-[#0CAAFF] hover:bg-[#4264D0] text-white px-8 py-2.5 rounded-full font-medium text-sm transition-colors shadow-md shadow-[#0CAAFF]/20">Find Patient</button>
-      </div>
+  );
+};
+
+const StatTile = ({ icon: Icon, label, value }) => (
+  <div className="flex items-stretch overflow-hidden rounded-[22px] bg-[#E3F1FD]">
+    <div className="flex w-16 shrink-0 items-center justify-center bg-[#C9E4FB] text-[#4264D0] sm:w-[88px]"><Icon size={26} /></div>
+    <div className="flex flex-1 items-center gap-3 px-4 py-4 sm:px-5">
+      <span className="flex-1 text-sm leading-tight text-[#2B324B]">{label}</span>
+      <span className="h-10 w-px bg-[#B9D6F2]" />
+      <span className="min-w-[64px] text-right text-2xl font-bold text-[#2B324B] sm:text-[28px]">{value.toLocaleString()}</span>
     </div>
   </div>
 );
+
+const DashboardCalendar = ({ year, month, onChangeMonth, onChangeYear, years, counts, selectedDay, onSelectDay }) => {
+  const first = new Date(year, month, 1);
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const cells = [...Array(first.getDay()).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
+  const todayKey = dayKey(new Date());
+  return (
+    <div className="rounded-[28px] bg-[#E3F1FD] p-5 sm:p-7">
+      <h2 className="text-xl font-bold text-[#4264D0]">Count by date</h2>
+      <div className="mt-5 flex items-center justify-between gap-3">
+        <PillSelect value={String(year)} onChange={(v) => onChangeYear(Number(v))} options={years.map(y => ({ value: String(y), label: String(y) }))} />
+        <div className="flex items-center gap-1 rounded-full bg-white px-2 py-1.5 shadow-sm">
+          <button type="button" onClick={() => onChangeMonth(-1)} className="rounded-full p-1 text-[#2B324B] hover:bg-[#F4F6F8]" title="Previous month"><ChevronLeft size={16} /></button>
+          <span className="w-24 text-center text-sm font-medium text-[#2B324B]">{MONTH_NAMES[month]}</span>
+          <button type="button" onClick={() => onChangeMonth(1)} className="rounded-full p-1 text-[#2B324B] hover:bg-[#F4F6F8]" title="Next month"><ChevronRight size={16} /></button>
+        </div>
+      </div>
+      <div className="mt-5 grid grid-cols-7 gap-y-1 text-center">
+        {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => <span key={i} className="pb-2 text-xs font-semibold text-[#2B324B]">{d}</span>)}
+        {cells.map((day, i) => {
+          if (!day) return <span key={`e-${i}`} />;
+          const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+          const count = counts[key] || 0;
+          const selected = selectedDay === key;
+          return (
+            <button
+              type="button"
+              key={key}
+              onClick={() => onSelectDay(selected ? null : key)}
+              title={count ? `${count} visit${count > 1 ? 's' : ''}` : 'No visits'}
+              className={`relative mx-auto flex h-9 w-9 items-center justify-center rounded-full text-xs transition-colors ${selected
+                ? 'bg-[#0CAAFF] font-bold text-white shadow-md shadow-[#0CAAFF]/40'
+                : count
+                  ? 'bg-white font-bold text-[#4264D0] shadow-sm hover:bg-[#0CAAFF]/10'
+                  : key === todayKey ? 'font-bold text-[#0CAAFF] ring-1 ring-[#0CAAFF]/50' : 'text-[#808493] hover:bg-white/70'}`}
+            >
+              {day}
+              {count > 0 && !selected && <span className="absolute bottom-1 h-1 w-1 rounded-full bg-[#0CAAFF]" />}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+const DashboardPage = ({ patients, onAddNew, onFindPatient }) => {
+  const visits = collectVisits(patients);
+  const latest = visits.reduce((d, v) => (v.date > d ? v.date : d), new Date(0));
+  const anchor = visits.length ? latest : new Date();
+  const years = [...new Set([new Date().getFullYear(), ...visits.map(v => v.date.getFullYear())])].sort((a, b) => b - a);
+
+  const [chartYear, setChartYear] = useState(anchor.getFullYear());
+  const [calYear, setCalYear] = useState(anchor.getFullYear());
+  const [calMonth, setCalMonth] = useState(anchor.getMonth());
+  const [selectedDay, setSelectedDay] = useState(null);
+  const [genderView, setGenderView] = useState('all');
+
+  const monthly = MONTH_SHORT.map((label, m) => ({ label, value: visits.filter(v => v.date.getFullYear() === chartYear && v.date.getMonth() === m).length }));
+  const lastActive = monthly.reduce((idx, p, i) => (p.value > 0 ? i : idx), chartYear === new Date().getFullYear() ? new Date().getMonth() : 11);
+
+  const counts = visits.reduce((acc, v) => { const k = dayKey(v.date); acc[k] = (acc[k] || 0) + 1; return acc; }, {});
+  const inScope = visits.filter(v => selectedDay ? dayKey(v.date) === selectedDay : (v.date.getFullYear() === calYear && v.date.getMonth() === calMonth));
+  const scopeLabel = selectedDay ? new Date(selectedDay).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : MONTH_SHORT[calMonth];
+
+  const ageOf = (p) => patientAgeYears(p);
+  const genderPool = genderView === 'visited' ? [...new Map(inScope.map(v => [v.patient.id, v.patient])).values()] : patients;
+  const children = genderPool.filter(p => ageOf(p) < 18).length;
+  const male = genderPool.filter(p => !(ageOf(p) < 18) && String(p.gender).toLowerCase() === 'male').length;
+  const female = genderPool.filter(p => !(ageOf(p) < 18) && String(p.gender).toLowerCase() === 'female').length;
+  const other = genderPool.length - children - male - female;
+  const segments = [
+    { label: 'Male Patients', value: male, color: '#4264D0' },
+    { label: 'Female Patients', value: female, color: '#0CAAFF' },
+    { label: 'Child Patients', value: children, color: '#28CD85' },
+    ...(other > 0 ? [{ label: 'Other', value: other, color: '#A7B0C0' }] : []),
+  ];
+  const pct = (n) => genderPool.length ? `${Math.round((n / genderPool.length) * 100)}%` : '0%';
+
+  const shiftMonth = (delta) => {
+    const d = new Date(calYear, calMonth + delta, 1);
+    setCalYear(d.getFullYear());
+    setCalMonth(d.getMonth());
+    setSelectedDay(null);
+  };
+
+  return (
+    <div className="flex-1 min-h-0 lg:overflow-y-auto custom-scrollbar">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(300px,380px)]">
+        <div className="flex min-w-0 flex-col gap-6">
+          {/* Welcome banner */}
+          <section className="relative overflow-hidden rounded-[28px] bg-gradient-to-r from-[#3F67D6] via-[#2F7BEA] to-[#0CAAFF] px-6 py-8 text-white sm:px-10 sm:py-10">
+            <div className="absolute -bottom-10 -left-10 h-40 w-40 rounded-full bg-white/10" />
+            <div className="absolute -right-16 -top-20 h-72 w-72 rounded-full bg-white/10" />
+            <div className="relative z-10 max-w-md">
+              <h1 className="text-2xl font-medium sm:text-[28px]">Welcome, <span className="font-bold">{DOCTOR_PROFILE.name}</span></h1>
+              <p className="mt-3 text-sm leading-6 text-white/85">Open a patient record or add a new patient to start a prescription.</p>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <button type="button" onClick={onFindPatient} className="flex items-center gap-2 rounded-full bg-[#0CAAFF] px-6 py-3 text-sm font-semibold shadow-lg shadow-[#1B3FA8]/30 ring-1 ring-white/30 transition-colors hover:bg-[#33B8FF]">Go to patients <ArrowRight size={16} /></button>
+                <button type="button" onClick={onAddNew} className="flex items-center gap-2 rounded-full bg-white/15 px-6 py-3 text-sm font-semibold ring-1 ring-white/40 transition-colors hover:bg-white/25"><UserPlus size={16} /> New patient</button>
+              </div>
+            </div>
+            {/* Illustration: prescription sheet, pill and heart rate, drawn with icons */}
+            <div className="pointer-events-none absolute bottom-0 right-6 hidden h-full w-[300px] items-end justify-center md:flex">
+              <div className="absolute bottom-[-40px] h-64 w-64 rounded-full bg-white/15" />
+              <div className="relative mb-6 flex h-44 w-36 -rotate-6 flex-col gap-2.5 rounded-2xl bg-white p-4 shadow-2xl">
+                <div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0CAAFF]/15 text-[#0CAAFF]"><Plus size={16} strokeWidth={3} /></span><span className="h-2 flex-1 rounded bg-[#DCE6F5]" /></div>
+                {[80, 100, 64, 90, 52].map((w, i) => <span key={i} className="h-2 rounded bg-[#E3EBF7]" style={{ width: `${w}%` }} />)}
+                <span className="mt-auto self-end text-lg font-bold italic text-[#4264D0]">℞</span>
+              </div>
+              <div className="absolute bottom-24 left-6 flex h-14 w-14 rotate-12 items-center justify-center rounded-2xl bg-white shadow-xl"><Pill size={26} className="text-[#E0565F]" /></div>
+              <div className="absolute right-2 top-8 flex h-14 w-14 items-center justify-center rounded-full bg-white shadow-xl"><HeartPulse size={26} className="text-[#E0565F]" /></div>
+              <div className="absolute bottom-6 right-0 flex h-12 w-12 items-center justify-center rounded-full bg-[#28CD85] shadow-xl"><Stethoscope size={22} className="text-white" /></div>
+            </div>
+          </section>
+
+          {/* Quick actions */}
+          <div className="grid gap-6 md:grid-cols-2">
+            {[
+              { icon: UserPlus, title: 'Add New Patient', lines: ['Create a patient profile', 'and start a prescription'], onClick: onAddNew },
+              { icon: SearchIcon, title: 'Find Patient', lines: [`${patients.length} patient record${patients.length === 1 ? '' : 's'}`, 'Search by name or ID'], onClick: onFindPatient },
+            ].map(({ icon: Icon, title, lines, onClick }) => (
+              <button type="button" key={title} onClick={onClick} className="group flex items-stretch overflow-hidden rounded-[24px] bg-[#E3F1FD] text-left transition-shadow hover:shadow-lg hover:shadow-[#0CAAFF]/15">
+                <div className="flex w-28 shrink-0 items-center justify-center bg-[#C9E4FB] sm:w-36">
+                  <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#4264D0] text-white shadow-md transition-transform group-hover:scale-105"><Icon size={30} /></span>
+                </div>
+                <div className="flex flex-1 flex-col justify-center gap-1 px-5 py-6 sm:px-7">
+                  <h3 className="text-lg font-bold text-[#4264D0] sm:text-xl">{title}</h3>
+                  <p className="text-sm text-[#2B324B]">{lines[0]}</p>
+                  <p className="text-sm text-[#808493]">{lines[1]}</p>
+                </div>
+              </button>
+            ))}
+          </div>
+
+          {/* Charts */}
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(270px,1fr)]">
+            <section className="min-w-0 rounded-[28px] bg-[#E3F1FD] p-5 sm:p-7">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-xl font-bold text-[#4264D0]">Patient Visit Statistics</h2>
+                <PillSelect value={String(chartYear)} onChange={(v) => setChartYear(Number(v))} options={years.map(y => ({ value: String(y), label: String(y) }))} />
+              </div>
+              <VisitLineChart points={monthly} highlight={lastActive} />
+            </section>
+
+            <section className="rounded-[28px] bg-[#E3F1FD] p-5 sm:p-7">
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <h2 className="text-xl font-bold text-[#4264D0]">Patients By Gender</h2>
+              </div>
+              <div className="flex items-center gap-4">
+                <div className="flex-1"><GenderDonut segments={segments} total={genderPool.length} /></div>
+                <div className="flex flex-col gap-3">
+                  {[{ v: 'all', l: 'All' }, { v: 'visited', l: scopeLabel }].map(o => (
+                    <button type="button" key={o.v} onClick={() => setGenderView(o.v)} title={o.v === 'all' ? 'All patients' : `Patients seen in ${scopeLabel}`} className={`min-w-[52px] rounded-full px-3 py-2 text-xs font-semibold transition-colors ${genderView === o.v ? 'bg-[#4264D0] text-white shadow-md' : 'bg-white text-[#2B324B] shadow-sm hover:text-[#4264D0]'}`}>{o.l}</button>
+                  ))}
+                </div>
+              </div>
+              <div className="mt-5 space-y-2.5">
+                {segments.map(s => (
+                  <div key={s.label} className="flex items-center justify-between text-sm">
+                    <span className="flex items-center gap-2.5 text-[#2B324B]"><span className="h-3 w-3 rounded-full" style={{ background: s.color }} />{s.label}</span>
+                    <span className="font-bold text-[#2B324B]">{pct(s.value)} <span className="font-normal text-[#808493]">({s.value})</span></span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+        </div>
+
+        {/* Right column */}
+        <div className="flex flex-col gap-6">
+          <DashboardCalendar
+            year={calYear}
+            month={calMonth}
+            years={years}
+            onChangeYear={(y) => { setCalYear(y); setSelectedDay(null); }}
+            onChangeMonth={shiftMonth}
+            counts={counts}
+            selectedDay={selectedDay}
+            onSelectDay={setSelectedDay}
+          />
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
+            <StatTile icon={Users} label="Total Patients" value={patients.length} />
+            <StatTile icon={ClipboardList} label="Total No. of Visits" value={visits.length} />
+            <StatTile icon={UserCheck} label={`Patients seen · ${scopeLabel}`} value={new Set(inScope.map(v => v.patient.id)).size} />
+            <StatTile icon={CalendarDays} label={`Visits · ${scopeLabel}`} value={inScope.length} />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 // ==========================================
 // PATIENT LIST & INFO PAGE
@@ -2784,122 +3089,119 @@ const DashboardPage = ({ onAddNew, onFindPatient }) => (
 const PatientListPage = ({ patients, selectedPatient, onSelectPatient, onAddNew, onDelete, onEdit, onAddPrescription, onViewVisitPrescription, onViewVisitSummary }) => {
   const [activeTab, setActiveTab] = useState('info');
   const [searchTerm, setSearchTerm] = useState('');
+  // Phones show one pane at a time: the list, or the selected patient's record.
+  const [mobilePane, setMobilePane] = useState('list');
 
   const filteredPatients = patients.filter(p =>
     p.name.toLowerCase().includes(searchTerm.toLowerCase()) || p.serial.includes(searchTerm)
   );
 
+  const infoRow = (row, i) => (
+    <div key={i} className="flex justify-between gap-4 border-b border-[#D5E6F7] py-3 text-sm last:border-b-0">
+      <span className="shrink-0 text-[#808493]">{row.label}</span>
+      <span className="text-right font-medium text-[#2B324B]">{displayTermValue(row)}</span>
+    </div>
+  );
+
   return (
-    <div className="flex flex-1 gap-4 overflow-hidden h-full">
-      <div className="w-1/3 bg-white rounded-3xl shadow-sm border border-[#F4F6F8] flex flex-col overflow-hidden">
-        <div className="p-5 border-b border-[#F4F6F8] shrink-0">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-bold text-[#0CAAFF]">Patient List</h2>
+    <div className="flex h-full min-h-0 flex-1 flex-col gap-6 lg:flex-row">
+      <div className={`${mobilePane === 'list' ? 'flex' : 'hidden'} min-h-0 flex-col overflow-hidden rounded-[28px] bg-[#E3F1FD] lg:flex lg:w-[360px] lg:shrink-0 xl:w-[400px]`}>
+        <div className="shrink-0 p-5 sm:p-6">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-xl font-bold text-[#4264D0]">Patient List</h2>
             <div className="flex gap-2">
-              <button type="button" onClick={onAddNew} className="w-8 h-8 rounded-full bg-[#0CAAFF]/10 text-[#0CAAFF] flex items-center justify-center hover:bg-[#0CAAFF]/20 transition-colors"><Plus size={16} /></button>
-              <button type="button" className="w-8 h-8 rounded-full bg-[#0CAAFF]/10 text-[#0CAAFF] flex items-center justify-center hover:bg-[#0CAAFF]/20 transition-colors"><RotateCcw size={16} /></button>
+              <button type="button" onClick={onAddNew} title="Add new patient" className="flex h-10 w-10 items-center justify-center rounded-full bg-[#0CAAFF] text-white shadow-md shadow-[#0CAAFF]/30 transition-colors hover:bg-[#4264D0]"><Plus size={18} /></button>
+              <button type="button" onClick={() => setSearchTerm('')} title="Clear search" className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#4264D0] shadow-sm transition-colors hover:text-[#0CAAFF]"><RotateCcw size={16} /></button>
             </div>
           </div>
-          <div className="flex gap-2">
-            <div className="flex-1 relative">
-              <input type="text" placeholder="Search for patient" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full bg-[#F4F6F8] rounded-xl pl-4 pr-10 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0CAAFF]/20" />
-              <Search className="absolute right-3 top-1/2 -translate-y-1/2 text-[#808493]" size={16} />
-            </div>
-            <button type="button" className="w-10 h-10 rounded-xl bg-[#F4F6F8] flex items-center justify-center text-[#808493] hover:bg-gray-200 transition-colors"><Settings size={18} /></button>
+          <div className="relative">
+            <input type="text" placeholder="Search by name or ID" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full rounded-full bg-white py-3 pl-5 pr-12 text-sm text-[#2B324B] shadow-sm outline-none focus:ring-2 focus:ring-[#0CAAFF]/30" />
+            <Search className="absolute right-4 top-1/2 -translate-y-1/2 text-[#2B324B]" size={18} />
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-2">
+        <div className="custom-scrollbar flex-1 space-y-3 overflow-y-auto px-4 pb-5 sm:px-5">
+          {filteredPatients.length === 0 && <p className="py-8 text-center text-sm text-[#808493]">No patient matches "{searchTerm}".</p>}
           {filteredPatients.map((patient) => {
             const isSelected = selectedPatient?.id === patient.id;
             return (
-              <div key={patient.id} onClick={() => onSelectPatient(patient)} className={`p-4 rounded-2xl cursor-pointer transition-all border ${isSelected ? 'bg-[#0CAAFF] text-white border-[#0CAAFF] shadow-md shadow-[#0CAAFF]/20' : 'bg-white hover:bg-[#F4F6F8] border-transparent'}`}>
-                <div className="flex justify-between items-start mb-2">
-                  <h3 className={`font-semibold ${isSelected ? 'text-white' : 'text-[#2B324B]'}`}>Name: {patient.name}</h3>
-                  <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${isSelected ? 'bg-white/20 text-white' : 'bg-[#808493] text-white'}`}>Visits: {patient.visits || 0}</span>
+              <button type="button" key={patient.id} onClick={() => { onSelectPatient(patient); setActiveTab('info'); setMobilePane('detail'); }} className={`flex w-full items-center gap-3 rounded-[20px] p-4 text-left transition-all ${isSelected ? 'bg-[#0CAAFF] text-white shadow-lg shadow-[#0CAAFF]/30' : 'bg-white hover:shadow-md'}`}>
+                <Avatar name={patient.name} size={44} />
+                <div className="min-w-0 flex-1">
+                  <h3 className={`truncate font-bold ${isSelected ? 'text-white' : 'text-[#2B324B]'}`}>{patient.name}</h3>
+                  <p className={`text-xs ${isSelected ? 'text-white/85' : 'text-[#808493]'}`}>ID: {patient.serial} · {patientAgeLabel(patient)}</p>
                 </div>
-                <p className={`text-xs ${isSelected ? 'text-white/80' : 'text-[#808493]'}`}>ID: {patient.serial}</p>
-                <p className={`text-xs ${isSelected ? 'text-white/80' : 'text-[#808493]'}`}>Age: {patientAgeLabel(patient)}</p>
-              </div>
+                <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${isSelected ? 'bg-white/20 text-white' : 'bg-[#E3F1FD] text-[#4264D0]'}`}>{patient.visits || 0} visit{(patient.visits || 0) === 1 ? '' : 's'}</span>
+                <ChevronRight size={16} className={`shrink-0 lg:hidden ${isSelected ? 'text-white' : 'text-[#808493]'}`} />
+              </button>
             );
           })}
         </div>
       </div>
 
-      <div className="flex-1 bg-white rounded-3xl shadow-sm border border-[#F4F6F8] flex flex-col overflow-hidden">
+      <div className={`${mobilePane === 'detail' ? 'flex' : 'hidden'} min-h-0 flex-1 flex-col overflow-hidden rounded-[28px] bg-white lg:flex lg:border lg:border-[#E6EEF8]`}>
         {selectedPatient ? (
           <>
-            <div className="p-6 pb-0 shrink-0">
-              <div className="flex items-start justify-between mb-6">
-                <div className="flex items-center gap-5">
-                  <Avatar name={selectedPatient.name} size={80} />
-                  <div>
-                    <h2 className="text-xl font-bold text-[#2B324B] mb-1">{selectedPatient.name}</h2>
-                    <p className="text-sm text-[#808493] mb-0.5">ID: {selectedPatient.serial}</p>
-                    <p className="text-sm text-[#808493]">Gender: {selectedPatient.gender} • Age: {patientAgeLabel(selectedPatient)}</p>
+            <div className="shrink-0">
+              <button type="button" onClick={() => setMobilePane('list')} className="flex items-center gap-1.5 px-1 pb-3 text-sm font-semibold text-[#0CAAFF] lg:hidden"><ArrowLeft size={16} /> All patients</button>
+              <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-r from-[#3F67D6] via-[#2F7BEA] to-[#0CAAFF] p-5 text-white sm:p-7">
+                <div className="absolute -right-12 -top-16 h-52 w-52 rounded-full bg-white/10" />
+                <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-center gap-4">
+                    <div className="rounded-full ring-4 ring-white/30"><Avatar name={selectedPatient.name} size={68} /></div>
+                    <div className="min-w-0">
+                      <h2 className="truncate text-xl font-bold sm:text-2xl">{selectedPatient.name}</h2>
+                      <p className="text-sm text-white/85">ID: {selectedPatient.serial}</p>
+                      <p className="text-sm text-white/85">{selectedPatient.gender} · {patientAgeLabel(selectedPatient)}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <button type="button" onClick={() => onAddPrescription(selectedPatient)} className="flex flex-1 items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-bold text-[#4264D0] shadow-lg transition-colors hover:bg-[#F0F7FF] sm:flex-none">
+                      <Plus size={16} /> Add Prescription
+                    </button>
+                    {patientDemographicErrors(selectedPatient).length === 0 ? (
+                      <button type="button" disabled className="flex h-11 w-11 shrink-0 cursor-not-allowed items-center justify-center rounded-full bg-white/15 text-white/70" title="Patient information is locked after confirmation">
+                        <Lock size={18} />
+                      </button>
+                    ) : (
+                      <button type="button" onClick={() => onEdit(selectedPatient)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/20 text-white transition-colors hover:bg-white/30" title="Complete required patient information">
+                        <Edit2 size={18} />
+                      </button>
+                    )}
+                    <button type="button" onClick={() => onDelete(selectedPatient)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#E0565F] text-white shadow-md transition-colors hover:bg-[#d04650]" title="Delete Patient">
+                      <Trash2 size={18} />
+                    </button>
                   </div>
                 </div>
-                <div className="flex items-center gap-3">
-                  <button type="button" onClick={() => onAddPrescription(selectedPatient)} className="bg-[#0CAAFF] text-white px-5 py-2.5 rounded-full font-medium flex items-center gap-2 hover:bg-[#4264D0] transition-colors shadow-md shadow-[#0CAAFF]/20">
-                    <Plus size={16} /> Add Prescription
-                  </button>
-                  {patientDemographicErrors(selectedPatient).length === 0 ? (
-                    <button type="button" disabled className="w-10 h-10 rounded-full bg-[#F4F6F8] text-[#9095A3] flex items-center justify-center cursor-not-allowed" title="Patient information is locked after confirmation">
-                      <Lock size={18} />
-                    </button>
-                  ) : (
-                    <button type="button" onClick={() => onEdit(selectedPatient)} className="w-10 h-10 rounded-full bg-[#0CAAFF]/10 text-[#0CAAFF] flex items-center justify-center hover:bg-[#0CAAFF]/20 transition-colors" title="Complete required patient information">
-                      <Edit2 size={18} />
-                    </button>
-                  )}
-                  <button type="button" onClick={() => onDelete(selectedPatient)} className="w-10 h-10 rounded-full bg-[#E0565F]/10 text-[#E0565F] flex items-center justify-center hover:bg-[#E0565F]/20 transition-colors" title="Delete Patient">
-                    <Trash2 size={18} />
-                  </button>
-                </div>
-              </div>
-
-            </div>
-
-            <div className="px-6 shrink-0">
-              <div className="flex bg-[#F4F6F8] rounded-xl p-1">
-                <button type="button" onClick={() => setActiveTab('info')} className={`flex-1 py-2 text-sm font-medium rounded-lg transition-colors ${activeTab === 'info' ? 'bg-white text-[#0CAAFF] shadow-sm' : 'text-[#808493] hover:text-[#2B324B]'}`}>Patient Information</button>
-                <button type="button" onClick={() => setActiveTab('history')} className={`flex-1 py-2 text-sm font-medium rounded-lg transition-colors ${activeTab === 'history' ? 'bg-white text-[#0CAAFF] shadow-sm' : 'text-[#808493] hover:text-[#2B324B]'}`}>Visit History ({selectedPatient.visits || 0})</button>
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto custom-scrollbar p-6 pt-4">
+            <div className="shrink-0 pt-5 lg:px-6">
+              <div className="flex rounded-full bg-[#E3F1FD] p-1.5">
+                <button type="button" onClick={() => setActiveTab('info')} className={`flex-1 rounded-full py-2.5 text-sm font-semibold transition-colors ${activeTab === 'info' ? 'bg-[#0CAAFF] text-white shadow-md shadow-[#0CAAFF]/30' : 'text-[#4264D0] hover:text-[#2B324B]'}`}>Patient Information</button>
+                <button type="button" onClick={() => setActiveTab('history')} className={`flex-1 rounded-full py-2.5 text-sm font-semibold transition-colors ${activeTab === 'history' ? 'bg-[#0CAAFF] text-white shadow-md shadow-[#0CAAFF]/30' : 'text-[#4264D0] hover:text-[#2B324B]'}`}>Visit History ({selectedPatient.visits || 0})</button>
+              </div>
+            </div>
+
+            <div className="custom-scrollbar flex-1 overflow-y-auto py-5 lg:px-6">
               {activeTab === 'info' && (
-                <div className="space-y-6">
-                  <div>
-                    <h3 className="text-sm font-bold text-[#2B324B] mb-3">General Information</h3>
-                    <div className="border-t border-[#F4F6F8]">
-                      {[
-                        { label: 'Date Of Birth', value: formatDobForDisplay(selectedPatient.dob) },
-                        { label: 'Age', value: patientAgeLabel(selectedPatient) },
-                        { label: 'Gender', value: selectedPatient.gender },
-                        { label: 'Address', value: selectedPatient.address },
-                        { label: 'Contact', value: selectedPatient.contact },
-                      ].map((row, i) => (
-                        <div key={i} className="flex justify-between py-3 border-b border-[#F4F6F8] text-sm">
-                          <span className="text-[#808493]">{row.label}</span>
-                          <span className="text-[#2B324B] font-medium text-right">{displayTermValue(row)}</span>
-                        </div>
-                      ))}
-                    </div>
+                <div className="grid gap-5 xl:grid-cols-2">
+                  <div className="rounded-[24px] bg-[#E3F1FD] p-5">
+                    <h3 className="mb-2 flex items-center gap-2 text-base font-bold text-[#4264D0]"><User size={18} /> General Information</h3>
+                    {[
+                      { label: 'Date Of Birth', value: formatDobForDisplay(selectedPatient.dob) },
+                      { label: 'Age', value: patientAgeLabel(selectedPatient) },
+                      { label: 'Gender', value: selectedPatient.gender },
+                      { label: 'Address', value: selectedPatient.address },
+                      { label: 'Contact', value: selectedPatient.contact },
+                    ].map(infoRow)}
                   </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-[#2B324B] mb-3">Medical Information</h3>
-                    <div className="border-t border-[#F4F6F8]">
-                      {[
-                        { label: 'Blood Group', value: selectedPatient.bloodGroup },
-                        { label: 'Past History', value: patientPastHistory(selectedPatient).map(item => item.text).join(', ') || 'None recorded' },
-                      ].map((row, i) => (
-                        <div key={i} className="flex justify-between py-3 border-b border-[#F4F6F8] text-sm">
-                          <span className="text-[#808493]">{row.label}</span>
-                          <span className="text-[#2B324B] font-medium text-right">{displayTermValue(row)}</span>
-                        </div>
-                      ))}
-                    </div>
+                  <div className="rounded-[24px] bg-[#E3F1FD] p-5 self-start">
+                    <h3 className="mb-2 flex items-center gap-2 text-base font-bold text-[#4264D0]"><HeartPulse size={18} /> Medical Information</h3>
+                    {[
+                      { label: 'Blood Group', value: selectedPatient.bloodGroup },
+                      { label: 'Past History', value: patientPastHistory(selectedPatient).map(item => item.text).join(', ') || 'None recorded' },
+                    ].map(infoRow)}
                   </div>
                 </div>
               )}
@@ -2907,54 +3209,61 @@ const PatientListPage = ({ patients, selectedPatient, onSelectPatient, onAddNew,
               {activeTab === 'history' && (
                 <div className="space-y-6">
                   {(!selectedPatient.visitHistory || selectedPatient.visitHistory.length === 0) ? (
-                    <div className="text-center py-10 text-[#808493]">
-                      <ClipboardList size={48} className="mx-auto mb-3 opacity-20" />
+                    <div className="rounded-[24px] bg-[#E3F1FD] py-12 text-center text-[#808493]">
+                      <ClipboardList size={48} className="mx-auto mb-3 text-[#4264D0] opacity-30" />
                       <p className="text-sm">No visit history available for this patient.</p>
                     </div>
                   ) : (
-                    <div className="space-y-6">
-                      {groupVisitsByYear(selectedPatient.visitHistory).map(({ year, items: yearVisits }) => (
+                    groupVisitsByYear(selectedPatient.visitHistory).map(({ year, items: yearVisits }) => (
                       <div key={year}>
-                      <div className="flex items-center mb-4">
-                        <div className="w-3 h-3 rounded-full bg-[#808493] border-2 border-white shadow-sm -ml-1.5 mr-3"></div>
-                        <div className="bg-[#808493] text-white text-xs font-medium px-4 py-1.5 rounded-lg flex-1">{year === 'Undated' ? 'Undated visits' : `Year: ${year}`}</div>
-                      </div>
-                      <div className="pl-6 space-y-4">
-                        {yearVisits.map(({ visit, index }) => (
-                          <div key={visit.id} className="bg-[#E8F4FF] rounded-2xl p-4 border border-[#0CAAFF]/10">
-                            <div className="flex justify-between items-center mb-4">
-                              <h4 className="font-bold text-[#2B324B]">Visit: {index + 1}</h4>
-                              <div className="flex gap-2">
-                                <button type="button" onClick={() => onViewVisitPrescription(visit)} className="bg-white text-[#2B324B] text-xs px-3 py-1.5 rounded-full shadow-sm hover:bg-gray-50 transition-colors">View Prescription</button>
-                                <button type="button" onClick={() => onViewVisitSummary(visit)} className="bg-white text-[#2B324B] text-xs px-3 py-1.5 rounded-full shadow-sm hover:bg-gray-50 transition-colors">View Summary</button>
+                        <div className="mb-3 flex items-center gap-3">
+                          <span className="rounded-full bg-[#4264D0] px-4 py-1.5 text-xs font-bold text-white">{year === 'Undated' ? 'Undated visits' : year}</span>
+                          <span className="h-px flex-1 bg-[#D5E6F7]" />
+                        </div>
+                        <div className="space-y-4">
+                          {yearVisits.map(({ visit, index }) => (
+                            <div key={visit.id} className="rounded-[24px] bg-[#E3F1FD] p-4 sm:p-5">
+                              <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                <div className="flex items-center gap-3">
+                                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#4264D0] text-white"><ClipboardList size={20} /></span>
+                                  <div>
+                                    <h4 className="font-bold text-[#2B324B]">Visit {index + 1}</h4>
+                                    <p className="text-xs text-[#808493]">{visit.date}</p>
+                                  </div>
+                                </div>
+                                <div className="flex gap-2">
+                                  <button type="button" onClick={() => onViewVisitPrescription(visit)} className="flex-1 rounded-full bg-[#0CAAFF] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#4264D0] sm:flex-none">View Prescription</button>
+                                  <button type="button" onClick={() => onViewVisitSummary(visit)} className="flex-1 rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#4264D0] shadow-sm transition-colors hover:bg-[#F0F7FF] sm:flex-none">View Summary</button>
+                                </div>
+                              </div>
+                              <div className="flex flex-wrap gap-2">
+                                {[
+                                  ['Chief Complaint', realItems(visit.chiefComplaints).length],
+                                  ['Diagnosis', realItems(visit.diagnosis).length],
+                                  ['Investigation', realItems(visit.investigations).length],
+                                  ['Screening + Obstetric Status', (visit.healthScreening || []).filter(row => row?.value || row?.file).length + realItems(visit.ancPncNotes).length],
+                                  ['Rx', realItems(visit.rxList, 'medicine').length],
+                                  ['Advice', realItems(visit.adviceList).length],
+                                ].map(([label, n]) => (
+                                  <span key={label} className="rounded-full bg-white px-3 py-1.5 text-xs text-[#2B324B] shadow-sm">{label} <span className="font-bold text-[#4264D0]">{n}</span></span>
+                                ))}
                               </div>
                             </div>
-                            <div className="flex flex-wrap gap-2 mb-4">
-                              <span className="bg-white border-l-2 border-[#0CAAFF] text-[#2B324B] text-xs px-3 py-1.5 rounded-lg shadow-sm">Chief Complaint ({realItems(visit.chiefComplaints).length})</span>
-                              <span className="bg-white border-l-2 border-[#0CAAFF] text-[#2B324B] text-xs px-3 py-1.5 rounded-lg shadow-sm">Diagnosis ({realItems(visit.diagnosis).length})</span>
-                              <span className="bg-white border-l-2 border-[#0CAAFF] text-[#2B324B] text-xs px-3 py-1.5 rounded-lg shadow-sm">Investigation ({realItems(visit.investigations).length})</span>
-                              <span className="bg-white border-l-2 border-[#0CAAFF] text-[#2B324B] text-xs px-3 py-1.5 rounded-lg shadow-sm">Screening + Obstetric Status ({(visit.healthScreening || []).filter(row => row?.value || row?.file).length + realItems(visit.ancPncNotes).length})</span>
-                              <span className="bg-white border-l-2 border-[#0CAAFF] text-[#2B324B] text-xs px-3 py-1.5 rounded-lg shadow-sm">Rx ({realItems(visit.rxList, 'medicine').length})</span>
-                              <span className="bg-white border-l-2 border-[#0CAAFF] text-[#2B324B] text-xs px-3 py-1.5 rounded-lg shadow-sm">Advice ({realItems(visit.adviceList).length})</span>
-                            </div>
-                            <p className="text-xs text-[#808493] text-right mt-2">{visit.date}</p>
-                          </div>
-                        ))}
+                          ))}
+                        </div>
                       </div>
-                      </div>
-                      ))}
-                    </div>
+                    ))
                   )}
                 </div>
               )}
             </div>
           </>
         ) : (
-          <div className="flex-1 flex flex-col items-center justify-center text-center p-10">
-            <User size={64} className="text-[#F4F6F8] mb-4" />
-            <h3 className="text-lg font-bold text-[#2B324B] mb-2">No Patient Selected</h3>
-            <p className="text-sm text-[#808493] mb-6">Select or add a patient.</p>
-            <button type="button" onClick={onAddNew} className="bg-[#0CAAFF] text-white px-6 py-2.5 rounded-full font-medium flex items-center gap-2 hover:bg-[#4264D0] transition-colors"><Plus size={16} /> Add New Patient</button>
+          <div className="flex flex-1 flex-col items-center justify-center p-10 text-center">
+            <span className="mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-[#E3F1FD] text-[#4264D0]"><User size={36} /></span>
+            <h3 className="mb-2 text-lg font-bold text-[#2B324B]">No Patient Selected</h3>
+            <p className="mb-6 text-sm text-[#808493]">Select or add a patient.</p>
+            <button type="button" onClick={onAddNew} className="flex items-center gap-2 rounded-full bg-[#0CAAFF] px-6 py-3 text-sm font-semibold text-white shadow-md shadow-[#0CAAFF]/30 transition-colors hover:bg-[#4264D0]"><Plus size={16} /> Add New Patient</button>
           </div>
         )}
       </div>
@@ -3032,6 +3341,12 @@ export default function App() {
   const handleNavigateToPatients = () => {
     setCurrentPage('patients');
     if (patientsList.length > 0) setSelectedPatient(patientsList[0]);
+  };
+
+  const handleNavigate = (key) => {
+    if (key === 'patients') handleNavigateToPatients();
+    else if (key === 'prescription') { if (activePatient) setCurrentPage('prescription'); }
+    else setCurrentPage('dashboard');
   };
 
   const handleAddPatient = (formData) => {
@@ -3380,7 +3695,7 @@ export default function App() {
   const handleViewVisitSummary = (visit) => { setSelectedVisit(visit); setIsVisitSummaryOpen(true); };
 
   return (
-    <div className="font-gilroy h-screen bg-[#F4F6F8] p-4 text-[#2B324B] flex gap-4 overflow-hidden">
+    <div className="font-gilroy flex h-[100dvh] flex-col overflow-hidden bg-[#F4F6F8] text-[#2B324B]">
       <style dangerouslySetInnerHTML={{
         __html: `
         @import url('https://api.fontshare.com/v2/css?f[]=gilroy@400,500,600,700,800&display=swap');
@@ -3398,14 +3713,14 @@ export default function App() {
         }
       `}} />
 
-      <Sidebar onNavigateHome={handleNavigateToPatients} />
+      <TopNav onHome={() => setCurrentPage('dashboard')} />
 
-      <div className="flex-1 min-h-0 flex flex-col h-full overflow-hidden">
-        <TopNav />
+      <div className="flex min-h-0 flex-1">
+        <Sidebar currentPage={currentPage} onNavigate={handleNavigate} canOpenPrescription={Boolean(activePatient)} />
 
-        <main className="flex-1 min-h-0 overflow-hidden mt-4 pr-2 flex flex-col">
+        <main className="custom-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto rounded-t-[32px] bg-white px-4 pb-28 pt-5 sm:px-6 lg:overflow-hidden lg:rounded-tr-none lg:rounded-tl-[44px] lg:p-8">
           {currentPage === 'dashboard' && (
-            <DashboardPage onAddNew={() => { setIsAddModalOpen(true); setCurrentPage('patients'); }} onFindPatient={handleNavigateToPatients} />
+            <DashboardPage patients={patientsList} onAddNew={() => { setIsAddModalOpen(true); setCurrentPage('patients'); }} onFindPatient={handleNavigateToPatients} />
           )}
 
           {currentPage === 'patients' && (
@@ -3430,50 +3745,64 @@ export default function App() {
           )}
 
           {currentPage === 'prescription' && activePatient && (
-            <div className="flex min-h-0 flex-col h-full overflow-y-auto custom-scrollbar">
-              <div className="flex justify-between items-center mb-4">
-                <button type="button" onClick={handleBackToDashboard} className="text-sm text-[#0CAAFF] font-medium flex items-center gap-1 hover:underline">← Back to Patient List</button>
-                <div className="flex items-center gap-4 text-xs text-[#808493]">
+            <div className="custom-scrollbar flex min-h-0 flex-col lg:h-full lg:overflow-y-auto lg:pr-2">
+              <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <button type="button" onClick={handleBackToDashboard} className="flex items-center gap-1.5 self-start rounded-full bg-[#E3F1FD] px-4 py-2 text-sm font-semibold text-[#4264D0] transition-colors hover:bg-[#D3E8FB]"><ArrowLeft size={16} /> Back to Patient List</button>
+                <div className="flex flex-col gap-1.5 text-xs text-[#808493] sm:items-end">
+                  <div className="flex items-center gap-3">
+                    <span className="font-semibold text-[#2B324B]">{completedSections.length} / {SECTION_ORDER.length} sections</span>
+                    <span className="h-2 w-36 overflow-hidden rounded-full bg-[#E3F1FD]"><span className="block h-full rounded-full bg-gradient-to-r from-[#0CAAFF] to-[#28CD85] transition-all" style={{ width: `${(completedSections.length / SECTION_ORDER.length) * 100}%` }} /></span>
+                  </div>
                   {lastSave && (
-                    <span className={lastSave.ok ? 'text-[#28CD85]' : 'text-[#E0565F]'} title={lastSave.file || ''}>
+                    <span className={`break-all ${lastSave.ok ? 'text-[#28A76E]' : 'text-[#E0565F]'}`} title={lastSave.file || ''}>
                       {lastSave.ok ? '✓ Saved' : 'Not saved to the server. Kept in this browser.'}
                     </span>
                   )}
-                  <span>Progress: {completedSections.length} / {SECTION_ORDER.length} sections complete</span>
                 </div>
               </div>
 
-              <div className="flex rounded-3xl overflow-hidden shadow-sm border border-[#F4F6F8] mb-4 shrink-0 h-28">
-                <div className="w-1/2 bg-[#0CAAFF]/10 h-full relative">
-                  <div className="w-full h-full flex items-center justify-center"><Activity size={44} className="text-[#0CAAFF]/50" /></div>
-                  <div className="absolute inset-0 bg-gradient-to-r from-[#4264D0]/40 to-transparent"></div>
-                </div>
-                <div className="w-1/2 bg-[#0CAAFF]/5 px-4 py-3 flex flex-col justify-center">
-                  <h2 className="text-base font-bold text-[#2B324B] mb-1">{DOCTOR_PROFILE.name}</h2>
-                  <p className="text-xs text-[#808493]"><span className="font-semibold text-[#2B324B]">Degrees:</span> {DOCTOR_PROFILE.degrees}</p>
-                  <p className="text-xs text-[#808493]"><span className="font-semibold text-[#2B324B]">Speciality:</span> {DOCTOR_PROFILE.speciality}</p>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between bg-white rounded-full px-6 py-3 shadow-sm border border-[#F4F6F8] mb-6 shrink-0">
-                <div className="flex items-center gap-8 text-sm text-[#808493]">
-                  <p>Name: <span className="font-semibold text-[#2B324B]">{activePatient.name}</span></p>
-                  <p>Age: <span className="font-semibold text-[#2B324B]">{patientAgeLabel(activePatient)}</span></p>
-                  <p>Gender: <span className="font-semibold text-[#2B324B]">{activePatient.gender}</span></p>
-                  <p>Date: <span className="font-semibold text-[#2B324B]">{formatDate(new Date())}</span></p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button type="button" onClick={() => setIsExamSummaryOpen(true)} title="View health screening and previous visits" className="flex items-center gap-1.5 text-xs font-medium text-[#0CAAFF] bg-[#0CAAFF]/10 hover:bg-[#0CAAFF]/20 px-3 py-1.5 rounded-full transition-colors">
-                    <ClipboardList size={14} /> Summary
-                  </button>
-                  <button type="button" onClick={() => setIsLabResultsOpen(true)} title="View laboratory results and uploaded reports" className="flex items-center gap-1.5 text-xs font-medium text-[#4264D0] bg-[#4264D0]/10 hover:bg-[#4264D0]/20 px-3 py-1.5 rounded-full transition-colors">
-                    <FileText size={14} /> Lab results
-                  </button>
+              <div className="relative mb-4 shrink-0 overflow-hidden rounded-[28px] bg-gradient-to-r from-[#3F67D6] via-[#2F7BEA] to-[#0CAAFF] p-5 text-white sm:p-6">
+                <div className="absolute -right-10 -top-16 h-48 w-48 rounded-full bg-white/10" />
+                <div className="absolute -bottom-12 left-1/3 h-32 w-32 rounded-full bg-white/10" />
+                <div className="relative flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
+                  <div className="flex items-center gap-4">
+                    <span className="hidden h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/20 sm:flex"><Stethoscope size={28} /></span>
+                    <div className="min-w-0">
+                      <h2 className="text-lg font-bold">{DOCTOR_PROFILE.name}</h2>
+                      <p className="text-xs text-white/85">{DOCTOR_PROFILE.degrees}</p>
+                      <p className="text-xs text-white/85">{DOCTOR_PROFILE.speciality}</p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => setIsExamSummaryOpen(true)} title="View health screening and previous visits" className="flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#4264D0] shadow-md transition-colors hover:bg-[#F0F7FF]">
+                      <ClipboardList size={14} /> Summary
+                    </button>
+                    <button type="button" onClick={() => setIsLabResultsOpen(true)} title="View laboratory results and uploaded reports" className="flex items-center gap-1.5 rounded-full bg-white/20 px-4 py-2 text-xs font-bold text-white ring-1 ring-white/40 transition-colors hover:bg-white/30">
+                      <FileText size={14} /> Lab results
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              <div className="flex items-start gap-8">
-                <div className="w-1/2">
+              <div className="mb-6 grid shrink-0 grid-cols-2 gap-3 md:grid-cols-4">
+                {[
+                  { icon: User, label: 'Name', value: activePatient.name },
+                  { icon: CalendarDays, label: 'Age', value: patientAgeLabel(activePatient) },
+                  { icon: Users, label: 'Gender', value: activePatient.gender },
+                  { icon: Calendar, label: 'Date', value: formatDate(new Date()) },
+                ].map(({ icon: Icon, label, value }) => (
+                  <div key={label} className={`flex items-center gap-3 rounded-[20px] bg-[#E3F1FD] p-3 ${label === 'Name' || label === 'Date' ? 'col-span-2 md:col-span-1' : ''}`}>
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#C9E4FB] text-[#4264D0]"><Icon size={18} /></span>
+                    <div className="min-w-0">
+                      <p className="text-[11px] text-[#808493]">{label}</p>
+                      <p className="truncate text-sm font-bold text-[#2B324B]">{value}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex flex-col items-stretch gap-2 xl:flex-row xl:items-start xl:gap-8">
+                <div className="min-w-0 xl:w-1/2">
                   <SequentialSection title="Chief Complaint" sectionKey="chiefComplaints" items={chiefComplaints} isActive={activeSection === 'chiefComplaints'} isCompleted={completedSections.includes('chiefComplaints')} onAdd={() => handleAdd(setChiefComplaints, chiefComplaints)} onChange={(id, field, value) => handleChange(setChiefComplaints, chiefComplaints, id, field, value)} onDelete={(id) => handleDelete(setChiefComplaints, chiefComplaints, id)} onComplete={() => handleCompleteSection('chiefComplaints')} onEdit={() => handleReopenSection('chiefComplaints')} liveAudit={liveAudits.chiefComplaints} onAuditRetry={() => runLiveSectionAudit('chiefComplaints')} />
 
                   <ExaminationSection
@@ -3488,12 +3817,9 @@ export default function App() {
                   />
 
                   <SequentialSection title="Past History" sectionKey="pastHistory" items={pastHistory} isActive={activeSection === 'pastHistory'} isCompleted={completedSections.includes('pastHistory')} onAdd={() => handleAdd(setPastHistory, pastHistory)} onChange={(id, field, value) => handleChange(setPastHistory, pastHistory, id, field, value)} onDelete={(id) => handleDelete(setPastHistory, pastHistory, id)} onComplete={() => handleCompleteSection('pastHistory')} onEdit={() => handleReopenSection('pastHistory')} liveAudit={liveAudits.pastHistory} onAuditRetry={() => runLiveSectionAudit('pastHistory')} />
-
                 </div>
 
-                <div className="w-px self-stretch bg-[#BFC5CF] my-1 mx-2"></div>
-
-                <div className="w-1/2">
+                <div className="min-w-0 xl:w-1/2">
                   <SequentialSection title="Investigation" sectionKey="investigations" items={investigations} isActive={activeSection === 'investigations'} isCompleted={completedSections.includes('investigations')} onAdd={() => handleAdd(setInvestigations, investigations)} onChange={(id, field, value) => handleChange(setInvestigations, investigations, id, field, value)} onDelete={(id) => handleDelete(setInvestigations, investigations, id)} onComplete={() => handleCompleteSection('investigations')} onEdit={() => handleReopenSection('investigations')} liveAudit={liveAudits.investigations} onAuditRetry={() => runLiveSectionAudit('investigations')} />
 
                   <SequentialSection title="Diagnosis" sectionKey="diagnosis" items={diagnosis} isActive={activeSection === 'diagnosis'} isCompleted={completedSections.includes('diagnosis')} isDiagnosis={true} onPatch={(id, patch) => setDiagnosis(prev => prev.map(item => item.id === id ? { ...item, ...patch } : item))} onAdd={() => handleAdd(setDiagnosis, diagnosis)} onChange={(id, field, value) => handleChange(setDiagnosis, diagnosis, id, field, value)} onDelete={(id) => handleDelete(setDiagnosis, diagnosis, id)} onComplete={() => handleCompleteSection('diagnosis')} onEdit={() => handleReopenSection('diagnosis')} liveAudit={liveAudits.diagnosis} onAuditRetry={() => runLiveSectionAudit('diagnosis')} />
@@ -3505,23 +3831,27 @@ export default function App() {
               </div>
 
               {allComplete && (
-                <div className="bg-[#28CD85]/10 border-2 border-[#28CD85]/30 rounded-2xl p-4 text-center mt-4 max-w-3xl">
-                  <Check size={32} className="text-[#28CD85] mx-auto mb-2" strokeWidth={3} />
-                  <h3 className="font-bold text-[#28CD85] text-sm">All sections complete</h3>
-                  <p className="text-xs text-[#808493] mt-1">You can now preview and print the prescription.</p>
+                <div className="mt-2 flex items-center gap-4 rounded-[24px] bg-[#28CD85]/10 p-4">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#28CD85] text-white"><Check size={22} strokeWidth={3} /></span>
+                  <div>
+                    <h3 className="text-sm font-bold text-[#1E9E66]">All sections complete</h3>
+                    <p className="mt-0.5 text-xs text-[#808493]">You can now preview and print the prescription.</p>
+                  </div>
                 </div>
               )}
 
-              <div className="flex justify-end gap-3 mt-4 shrink-0 pb-3">
-                <button type="button" className="p-3 bg-[#0CAAFF]/10 text-[#0CAAFF] rounded-full hover:bg-[#0CAAFF]/20 transition-colors"><RotateCcw size={20} /></button>
-                <button type="button" onClick={handleRunAudit} disabled={!allComplete || audit.status === 'running'} className={`px-6 py-2 rounded-full font-medium flex items-center gap-2 transition-colors ${allComplete ? 'bg-[#28CD85] text-white hover:bg-[#1fb374]' : 'bg-[#F4F6F8] text-[#808493] cursor-not-allowed'}`}><ShieldCheck size={18} /> AI Audit</button>
-                <button type="button" onClick={() => setIsPreviewModalOpen(true)} disabled={!allComplete} className={`px-6 py-2 rounded-full font-medium flex items-center gap-2 transition-colors ${allComplete ? 'bg-[#4264D0] text-white hover:bg-[#3251b5]' : 'bg-[#F4F6F8] text-[#808493] cursor-not-allowed'}`}><Printer size={18} /> Preview</button>
-                <button type="button" onClick={handleSavePrescription} disabled={!allComplete} className={`px-8 py-2 rounded-full font-medium flex items-center gap-2 transition-colors ${allComplete ? 'bg-[#0CAAFF] hover:bg-[#4264D0] text-white shadow-md shadow-[#0CAAFF]/20' : 'bg-[#F4F6F8] text-[#808493] cursor-not-allowed'}`}><Save size={18} /> Save & Print</button>
+              <div className="mt-4 flex shrink-0 flex-wrap justify-end gap-3 pb-3">
+                <button type="button" className="rounded-full bg-[#E3F1FD] p-3 text-[#4264D0] transition-colors hover:bg-[#D3E8FB]"><RotateCcw size={20} /></button>
+                <button type="button" onClick={handleRunAudit} disabled={!allComplete || audit.status === 'running'} className={`flex flex-1 items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition-colors sm:flex-none ${allComplete ? 'bg-[#28CD85] text-white shadow-md shadow-[#28CD85]/30 hover:bg-[#1fb374]' : 'cursor-not-allowed bg-[#F4F6F8] text-[#808493]'}`}><ShieldCheck size={18} /> AI Audit</button>
+                <button type="button" onClick={() => setIsPreviewModalOpen(true)} disabled={!allComplete} className={`flex flex-1 items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition-colors sm:flex-none ${allComplete ? 'bg-[#4264D0] text-white shadow-md shadow-[#4264D0]/30 hover:bg-[#3251b5]' : 'cursor-not-allowed bg-[#F4F6F8] text-[#808493]'}`}><Printer size={18} /> Preview</button>
+                <button type="button" onClick={handleSavePrescription} disabled={!allComplete} className={`flex w-full items-center justify-center gap-2 rounded-full px-8 py-3 text-sm font-semibold transition-colors sm:w-auto ${allComplete ? 'bg-[#0CAAFF] text-white shadow-md shadow-[#0CAAFF]/30 hover:bg-[#4264D0]' : 'cursor-not-allowed bg-[#F4F6F8] text-[#808493]'}`}><Save size={18} /> Save & Print</button>
               </div>
             </div>
           )}
         </main>
       </div>
+
+      <MobileNav currentPage={currentPage} onNavigate={handleNavigate} canOpenPrescription={Boolean(activePatient)} />
 
       <EditPatientModal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} onSave={handleAddPatient} initialData={null} />
       <EditPatientModal isOpen={isEditModalOpen} onClose={() => setIsEditModalOpen(false)} onSave={handleEditPatient} initialData={selectedPatient} />
