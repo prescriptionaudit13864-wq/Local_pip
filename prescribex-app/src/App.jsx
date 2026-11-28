@@ -3,7 +3,7 @@ import {
   Home, Calendar, FileText, User, Settings, LogOut,
   Search, Bell, Plus, Trash2, Save, RotateCcw, Printer, X,
   UserPlus, FolderHeart, SearchIcon, ChevronDown, UserCheck, Activity,
-  AlertTriangle, ClipboardList, Edit2, Check, Lock, Paperclip, ShieldCheck, Loader2
+  AlertTriangle, ClipboardList, Edit2, Check, Lock, Paperclip, ShieldCheck, Loader2, ThumbsUp, ThumbsDown
 } from 'lucide-react';
 import { DURATION_PRESETS, FREQUENCY_PRESETS, INSTRUCTION_PRESETS } from './data/rxPresets';
 import { ADVICE_PRESETS } from './data/advicePresets';
@@ -591,8 +591,58 @@ const LIVE_AUDIT_STYLE = {
   error: { ring: 'border-[#808493]', text: 'text-[#808493]', bg: 'bg-[#808493]/10', label: 'Check unavailable' },
 };
 
-const SectionAuditBadge = ({ audit, onRetry }) => {
+// Pilot only: the doctor rates each alert. Like = the alert is right; dislike opens a box for why it is not relevant.
+// The main screen sets sendAlertFeedback to save it with the current patient and prescription (backend history and
+// alerts.json).
+let sendAlertFeedback = null;
+
+const alertKey = (alert) => `${alert.source}|${alert.rule}|${alert.entry}`;
+
+const AlertFeedback = ({ section, alert, votes, setVotes }) => {
+  const key = alertKey(alert);
+  const current = votes[key] || {};
+  const [comment, setComment] = useState('');
+  const save = (vote, text = '') => {
+    setVotes(prev => ({ ...prev, [key]: { vote, sent: true } }));
+    sendAlertFeedback?.(section, { vote, comment: text || '', alert });
+  };
+  if (current.sent && current.vote === 'like') {
+    return <p className="mt-2 flex items-center gap-1 text-[11px] text-[#28A76E]"><ThumbsUp size={12} /> Marked as a useful alert</p>;
+  }
+  if (current.sent && current.vote === 'dislike') {
+    return <p className="mt-2 flex items-center gap-1 text-[11px] text-[#808493]"><ThumbsDown size={12} /> Marked as not relevant. Thank you.</p>;
+  }
+  if (current.vote === 'dislike') {
+    return (
+      <div className="mt-2">
+        <textarea
+          value={comment}
+          onChange={(e) => setComment(e.target.value)}
+          rows={2}
+          maxLength={2000}
+          placeholder="Why is this alert not relevant? (optional)"
+          className="w-full rounded-lg border border-[#DDE3EC] p-2 text-xs text-[#2B324B] outline-none focus:border-[#0CAAFF]"
+        />
+        <div className="mt-1 flex justify-end gap-2">
+          <button type="button" onClick={() => setVotes(prev => ({ ...prev, [key]: {} }))} className="text-[11px] text-[#808493] hover:text-[#2B324B]">Cancel</button>
+          <button type="button" onClick={() => save('dislike', comment)} className="rounded-full bg-[#0CAAFF] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#4264D0]">Send</button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="mt-2 flex items-center gap-2 text-[11px] text-[#808493]">
+      <span>Is this alert right?</span>
+      <button type="button" title="Yes, a useful alert" onClick={() => save('like')} className="rounded-full p-1 hover:bg-[#28CD85]/15 hover:text-[#28A76E]"><ThumbsUp size={14} /></button>
+      <button type="button" title="No, not relevant" onClick={() => setVotes(prev => ({ ...prev, [key]: { vote: 'dislike' } }))} className="rounded-full p-1 hover:bg-[#E0565F]/15 hover:text-[#E0565F]"><ThumbsDown size={14} /></button>
+    </div>
+  );
+};
+
+const SectionAuditBadge = ({ audit, onRetry, section }) => {
   const [open, setOpen] = useState(false);
+  const [votes, setVotes] = useState({});   // pilot: this section's alert ratings, kept while the screen is open
+  const pilot = Boolean(DOCTOR_PROFILE.pilot);
   const state = audit || { status: 'idle', summary: 'Save this section to run its live audit.', findings: [] };
   const review = state.review || null;
   const reviewProblems = review?.problems || [];
@@ -632,6 +682,14 @@ const SectionAuditBadge = ({ audit, onRetry }) => {
               </div>
               <p className="mt-1 text-xs text-[#2B324B]">{finding.why}</p>
               {finding.correction && <p className="mt-1 text-xs text-[#4264D0]"><span className="font-semibold">Suggested: </span>{finding.correction}</p>}
+              {pilot && (
+                <AlertFeedback
+                  section={section}
+                  alert={{ source: 'fast check', rule: finding.rule_id || '', entry: finding.evidence || '', error: finding.why || '', level: finding.concern_level || '' }}
+                  votes={votes}
+                  setVotes={setVotes}
+                />
+              )}
               {finding.evidence && (
                 <details className="mt-2 text-[11px] text-[#808493]">
                   <summary className="cursor-pointer select-none font-semibold text-[#5E6474] hover:text-[#4264D0]">
@@ -663,6 +721,14 @@ const SectionAuditBadge = ({ audit, onRetry }) => {
                   <span className={`text-[10px] font-bold uppercase ${problem.severity === 'critical' ? 'text-[#E0565F]' : 'text-[#B87400]'}`}>{problem.severity === 'documentation' ? 'missing detail' : problem.severity}</span>
                   {problem.entry && <span className="ml-2 text-[10px] font-semibold text-[#808493]">{problem.entry}</span>}
                   <p className="mt-1 text-xs text-[#2B324B]">{problem.problem}</p>
+                  {pilot && (
+                    <AlertFeedback
+                      section={section}
+                      alert={{ source: 'clinical reviewer', rule: problem.type || '', entry: problem.entry || '', error: problem.problem || '', level: problem.severity || '' }}
+                      votes={votes}
+                      setVotes={setVotes}
+                    />
+                  )}
                 </div>
               ))}
               {docProblems.length > 0 && (
@@ -1743,7 +1809,7 @@ const SequentialSection = ({ title, sectionKey, items, isActive, isCompleted, on
           <button type="button" onClick={onEdit} className="text-[#0CAAFF] hover:bg-[#0CAAFF]/10 px-2 py-1 rounded-full transition-colors text-xs font-medium flex items-center gap-1">
             <Edit2 size={12} /> Edit
           </button>
-          {LIVE_AUDIT_DOMAINS[sectionKey] && <SectionAuditBadge audit={liveAudit} onRetry={onAuditRetry} />}
+          {LIVE_AUDIT_DOMAINS[sectionKey] && <SectionAuditBadge audit={liveAudit} onRetry={onAuditRetry} section={sectionKey} />}
         </div>
         <div className="pl-2 space-y-1">
           {!hasContent ? (
@@ -1788,7 +1854,7 @@ const SequentialSection = ({ title, sectionKey, items, isActive, isCompleted, on
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-sm font-semibold text-[#2B324B] bg-[#0CAAFF]/10 px-4 py-1.5 rounded-full">{title}</h3>
         <div className="flex items-center gap-2">
-          {LIVE_AUDIT_DOMAINS[sectionKey] && <SectionAuditBadge audit={liveAudit} onRetry={onAuditRetry} />}
+          {LIVE_AUDIT_DOMAINS[sectionKey] && <SectionAuditBadge audit={liveAudit} onRetry={onAuditRetry} section={sectionKey} />}
           <button type="button" onClick={onAdd} className="text-[#0CAAFF] hover:bg-[#0CAAFF]/10 p-1.5 rounded-full transition-colors" title="Add Item">
             <Plus size={18} />
           </button>
@@ -3226,6 +3292,11 @@ export default function App() {
     const full = buildVisitRecord(overrides);
     const allowed = new Set(['id', 'date', 'dateISO', ...(LIVE_AUDIT_VISIT_FIELDS[sectionKey] || [])]);
     return Object.fromEntries(Object.entries(full).filter(([key]) => allowed.has(key)));
+  };
+
+  // Pilot: a doctor's like/dislike of an alert is saved with this patient's current prescription.
+  sendAlertFeedback = (section, feedback) => {
+    if (activePatient && currentVisitId) saveSectionToBackend(activePatient, currentVisitId, `alertFeedback_${section}`, feedback);
   };
 
   const runLiveSectionAudit = async (sectionKey, visitOverrides = {}) => {

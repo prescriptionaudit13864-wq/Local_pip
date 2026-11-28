@@ -303,6 +303,13 @@ function writeAlertSummary(visitDir) {
     if (!h?.entries) continue;
     const checks = h.entries.filter(e => e.type === 'check');
     const seen = new Map();
+    // Pilot: the doctor's latest like/dislike for each alert, matched on the same key as the alert itself.
+    const votes = new Map();
+    for (const e of h.entries.filter(x => x.type === 'feedback')) {
+      const a = e.alert || {};
+      const key = a.source === 'clinical reviewer' ? `review:${a.rule}|${a.entry}` : errorKey(a);
+      votes.set(key, { vote: e.vote, ...(e.comment ? { comment: e.comment } : {}), at: e.at });
+    }
     h.entries.forEach((e, i) => {
       if (e.type === 'check') {
         for (const r of e.resolved || []) {
@@ -350,6 +357,7 @@ function writeAlertSummary(visitDir) {
         }
       }
       delete a.index;
+      if (votes.has(k)) a.doctorFeedback = votes.get(k);
       alerts.push(a);
     }
   }
@@ -358,7 +366,9 @@ function writeAlertSummary(visitDir) {
     updatedAt: new Date().toISOString(),
     totals: { shown: alerts.length, fixed: count('fixed'), editedStillFlagged: count('edited, still flagged'),
       notActedOn: count('not acted on'), goneLineNotEdited: count('gone on recheck, line not edited'),
-      changedNotRechecked: count('section changed, not rechecked') },
+      changedNotRechecked: count('section changed, not rechecked'),
+      liked: alerts.filter(a => a.doctorFeedback?.vote === 'like').length,
+      disliked: alerts.filter(a => a.doctorFeedback?.vote === 'dislike').length },
     alerts,
   });
 }
@@ -375,6 +385,21 @@ function saveStep(payload) {
   const visit = visitFolderFor(patientDir, visitId);
   const dir = path.join(patientDir, visit.folder);
   fs.mkdirSync(dir, { recursive: true });
+
+  // Pilot: the doctor's verdict on one alert (like, or dislike with an optional comment on why it is not relevant).
+  const feedback = String(step).match(/^alertFeedback_(.+)$/);
+  if (feedback) {
+    const f = data || {};
+    const alert = f.alert || {};
+    recordHistory(dir, feedback[1], {
+      type: 'feedback',
+      vote: f.vote === 'like' ? 'like' : 'dislike',
+      ...(String(f.comment || '').trim() ? { comment: String(f.comment).trim().slice(0, 2000) } : {}),
+      alert: { source: alert.source || '', rule: alert.rule || '', entry: alert.entry || '', error: alert.error || '', level: alert.level || '' },
+      ...(payload.doctor ? { by: payload.doctor.name } : {}),
+    });
+    return { file: path.relative(process.cwd(), path.join(dir, 'alerts.json')).split(path.sep).join('/'), visit, data };
+  }
 
   // AI checks of a section: the fast check (errors with their suggested fixes) and the clinical reviewer.
   const check = String(step).match(/^live(Audit|Review)_(.+)$/);
