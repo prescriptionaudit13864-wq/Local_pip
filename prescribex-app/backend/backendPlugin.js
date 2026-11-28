@@ -458,8 +458,51 @@ function saveStep(payload) {
   return { file: path.relative(process.cwd(), target).split(path.sep).join('/'), visit, data: body };
 }
 
+// Pilot: the signed-in doctor's patient list (patients they added plus the demo patients, with their visits), kept
+// in their own folder as patients_list.json. The previous copy is kept as patients_list.prev.json. Only the
+// signed-in doctor can read or replace their own list; without the pilot sign-in the app keeps the list in the browser.
+const PATIENTS_FILE = 'patients_list.json';
+
+function patientsHandler(req, res) {
+  const reply = (status, payload) => {
+    res.statusCode = status;
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Cache-Control', 'no-store');
+    res.end(JSON.stringify(payload));
+  };
+  const doctor = req.pilotDoctor;
+  if (!doctor) return reply(404, { success: false, error: 'Patient lists are kept per account only in the doctor pilot.' });
+  const file = path.join(doctorDir(doctor), PATIENTS_FILE);
+  if (req.method === 'GET') {
+    const stored = readJson(file, null);
+    return reply(200, { success: true, patients: Array.isArray(stored?.patients) ? stored.patients : null });
+  }
+  if (req.method !== 'PUT') return reply(405, { success: false, error: 'Use GET or PUT' });
+  const chunks = [];
+  let size = 0;
+  let aborted = false;
+  req.on('data', (chunk) => {
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES) { aborted = true; reply(413, { success: false, error: 'Patient list too large' }); req.destroy(); return; }
+    chunks.push(chunk);
+  });
+  req.on('end', () => {
+    if (aborted) return;
+    try {
+      const { patients } = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      if (!Array.isArray(patients)) throw new Error('patients must be a list');
+      if (fs.existsSync(file)) fs.copyFileSync(file, path.join(path.dirname(file), 'patients_list.prev.json'));
+      writeJson(file, { savedAt: new Date().toISOString(), doctor: doctor.name, count: patients.length, patients });
+      reply(200, { success: true, count: patients.length });
+    } catch (err) {
+      reply(400, { success: false, error: err.message });
+    }
+  });
+}
+
 function handler(req, res, next) {
   const url = (req.url || '').split('?')[0];
+  if (url === '/api/patients') return patientsHandler(req, res);
   if (url !== '/api/prescription-step') return next();
 
   const reply = (status, payload) => {

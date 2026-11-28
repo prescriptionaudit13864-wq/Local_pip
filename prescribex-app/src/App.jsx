@@ -12,7 +12,7 @@ import { ADVICE_PRESETS } from './data/advicePresets';
 // ==========================================
 // APP VERSION
 // ==========================================
-const APP_DATA_VERSION = 'v20';
+const APP_DATA_VERSION = 'v21';
 
 // ==========================================
 // DOCTOR PROFILE (single source of truth for every screen and the printed prescription)
@@ -83,118 +83,180 @@ const LIVE_AUDIT_VISIT_FIELDS = {
 };
 
 // ==========================================
-// INITIAL MOCK DATA
+// DEMO PATIENTS (synthetic, not real people)
+// Three demo patients every doctor starts with: an adult man, a pregnant woman and a child. Their earlier visits
+// hold common prescribing mistakes, so the follow-up checks have something to find when a new prescription is
+// written for them. A doctor can delete them; patients the doctor adds are kept in the doctor's own account.
 // ==========================================
 const INITIAL_PATIENTS = [
-  { id: 1, name: 'James Suarez', serial: '555-0118', dob: '1977-08-12', gender: 'Male', contact: '+880 1700-000001', address: 'House 12, Road 5, Dhanmondi, Dhaka', bloodGroup: 'B (ve)', visits: 3, tags: [], lastVisit: '15 Nov 2022', visitHistory: [] },
-  { id: 2, name: 'Esther Howard', serial: '308-0121', dob: '1996-03-04', gender: 'Female', contact: '+880 1700-000002', address: 'Flat 4B, Mirpur DOHS, Dhaka', bloodGroup: 'O+', visits: 1, tags: [], lastVisit: '10 Nov 2022', visitHistory: [] },
-  { id: 3, name: 'Jacob Jones', serial: '671-0110', dob: '1952-01-20', gender: 'Male', contact: '+880 1700-000003', address: 'Road 27, Banani, Dhaka', bloodGroup: 'A+', visits: 1, tags: [], lastVisit: '05 Nov 2022', visitHistory: [] },
-  { id: 4, name: 'Floyd Miles', serial: '702-0122', dob: '1970-12-15', gender: 'Male', contact: '+880 1700-000004', address: 'Sector 7, Uttara, Dhaka', bloodGroup: 'AB+', visits: 0, tags: [], lastVisit: '01 Nov 2022', visitHistory: [] },
-  { id: 5, name: 'Ronald Richards', serial: '555-0100', dob: '1941-10-10', gender: 'Male', contact: '+880 1700-000005', address: 'Lalmatia Block D, Dhaka', bloodGroup: 'B+', visits: 0, tags: [], lastVisit: '28 Oct 2022', visitHistory: [] },
+  { id: 1, demo: true, name: 'Abdul Karim (Demo)', serial: '100001', dob: '1968-05-14', gender: 'Male', contact: '+880 1700-000001', address: 'House 12, Road 5, Dhanmondi, Dhaka', bloodGroup: 'B+', visits: 4, pastHistory: [{ id: 'd1-h0', text: 'Type 2 diabetes' }, { id: 'd1-h1', text: 'Hypertension' }], tags: [], lastVisit: '18 Oct 2026', visitHistory: [] },
+  { id: 2, demo: true, name: 'Nasrin Akter (Demo)', serial: '100002', dob: '1999-02-20', gender: 'Female', contact: '+880 1700-000002', address: 'Flat 4B, Mirpur DOHS, Dhaka', bloodGroup: 'O+', visits: 3, pastHistory: [{ id: 'd2-h0', text: 'Currently pregnant' }], tags: [], lastVisit: '14 Oct 2026', visitHistory: [] },
+  { id: 3, demo: true, name: 'Rafi Hasan (Demo)', serial: '100003', dob: '2022-06-10', gender: 'Male', contact: '+880 1700-000003', address: 'Sector 7, Uttara, Dhaka', bloodGroup: 'A+', visits: 3, pastHistory: [], tags: [], lastVisit: '22 Sep 2026', visitHistory: [] },
 ];
 
-// ==========================================
-// SYNTHETIC SAMPLE VISITS (demo data only - not real patients)
-// ==========================================
 const termRows = (pairs, prefix) => pairs.map(([term, value], i) => ({ id: `${prefix}-${i}`, term, value }));
 const textRows = (prefix, arr) => arr.map((text, i) => ({ id: `${prefix}-${i}`, text }));
 const rxRows = (prefix, arr) => arr.map(([form, medicine, strength, dosage, duration, instruction], i) => ({ id: `${prefix}-rx${i}`, form, medicine, strength, dosage, duration, instruction }));
+const NORMAL_OE = (p) => termRows([['ANEMIA', 'Absent'], ['DEHYDRATION', 'Absent'], ['JAUNDICE', 'Absent']], p);
+const demoVisit = (id, dateISO, v) => ({
+  id, dateISO,
+  date: new Date(dateISO).toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }),
+  heightFeet: '', heightInch: '', weight: '', bmi: '', bsa: '',
+  onExamination: [], healthScreening: [], systemicExamination: [], investigationResults: [],
+  referredBy: '', referredTo: '', generalExaminations: [], ancPncNotes: textRows(`${id}anc`, ['N/A']),
+  pastHistory: [], followUps: [],
+  ...v,
+});
 
 const SAMPLE_VISITS = {
+  // Adult man with diabetes and hypertension.
   1: [
-    {
-      id: 9001, date: 'Tuesday, 12 July 2022', dateISO: '2022-07-12',
-      heightFeet: '5', heightInch: '9', weight: '84', bmi: '27.35', bsa: '2.00',
-      onExamination: termRows([['ANEMIA', 'Absent'], ['DEHYDRATION', 'Absent'], ['JAUNDICE', 'Absent']], 'v1oe'),
-      healthScreening: termRows([['Blood Pressure', '148/92 mmHg'], ['Temperature', '98.4 °F'], ['Pulse Rate', '82 /min']], 'v1hs'),
-      systemicExamination: termRows([['ABDOMEN', 'Soft, non-tender'], ['HEART', 'S1 S2 normal, no murmur'], ['LUNG', 'Clear']], 'v1se'),
-      investigationResults: termRows([['Blood Sugar', 'FBS 9.2 mmol/L'], ['Urine R/E', 'Sugar +, protein nil']], 'v1ir'),
-      referredBy: '', referredTo: '',
-      chiefComplaints: textRows('v1cc', ['Increased thirst and frequent urination for 3 weeks', 'Occasional headache']),
-      diagnosis: textRows('v1dx', ['Type 2 diabetes mellitus (newly detected)', 'Hypertension, stage 1']),
-      generalExaminations: [],
-      investigations: textRows('v1inv', ['HbA1c', 'Lipid profile', 'Serum creatinine', 'Urine ACR']),
-      ancPncNotes: textRows('v1anc', ['N/A']),
-      rxList: rxRows('v1', [['Tab.', 'Metformin', '500 mg', '1-0-1', '30 days', 'After meals'], ['Tab.', 'Amlodipine', '5 mg', '1-0-0', '30 days', 'Morning']]),
-      adviceList: textRows('v1adv', ['Low-sugar, low-salt diet', 'Walk 30 minutes daily', 'Home BP log twice daily']),
-      followUps: textRows('v1fu', ['After 2 weeks with reports']),
-    },
-    {
-      id: 9002, date: 'Tuesday, 20 September 2022', dateISO: '2022-09-20',
-      heightFeet: '5', heightInch: '9', weight: '82', bmi: '26.70', bsa: '1.98',
-      onExamination: termRows([['ANEMIA', 'Absent'], ['DEHYDRATION', 'Mild'], ['JAUNDICE', 'Absent']], 'v2oe'),
-      healthScreening: termRows([['Blood Pressure', '138/86 mmHg'], ['Temperature', '100.2 °F'], ['Pulse Rate', '92 /min']], 'v2hs'),
-      systemicExamination: termRows([['THROAT', 'Congested, no exudate'], ['ABDOMEN', 'Soft, non-tender'], ['HEART', 'Normal'], ['LUNG', 'Clear, no wheeze']], 'v2se'),
-      investigationResults: [],
-      referredBy: '', referredTo: '',
-      chiefComplaints: textRows('v2cc', ['Fever, sore throat and runny nose for 2 days', 'Dry cough']),
-      diagnosis: textRows('v2dx', ['Acute upper respiratory tract infection (viral)']),
-      generalExaminations: [],
-      investigations: textRows('v2inv', ['N/A']),
-      ancPncNotes: textRows('v2anc', ['N/A']),
-      rxList: rxRows('v2', [['Tab.', 'Napa', '500 mg', '1-1-1', '3 days', 'If fever > 100 °F'], ['Tab.', 'Cetirizine', '10 mg', '0-0-1', '5 days', 'At bedtime'], ['Tab.', 'Metformin', '500 mg', '1-0-1', 'Continue', 'After meals'], ['Tab.', 'Amlodipine', '5 mg', '1-0-0', 'Continue', 'Morning']]),
-      adviceList: textRows('v2adv', ['Plenty of oral fluids', 'Warm saline gargle', 'Rest for 2 days']),
-      followUps: textRows('v2fu', ['If fever persists beyond 3 days']),
-    },
-    {
-      id: 9003, date: 'Tuesday, 15 November 2022', dateISO: '2022-11-15',
-      heightFeet: '5', heightInch: '9', weight: '80', bmi: '26.05', bsa: '1.96',
-      onExamination: termRows([['ANEMIA', 'Absent'], ['DEHYDRATION', 'Absent'], ['JAUNDICE', 'Absent']], 'v3oe'),
-      healthScreening: termRows([['Blood Pressure', '128/80 mmHg'], ['Temperature', '98.2 °F'], ['Pulse Rate', '76 /min']], 'v3hs'),
-      systemicExamination: termRows([['FOOT', 'Sensation intact, no ulcer'], ['ABDOMEN', 'Soft, non-tender'], ['HEART', 'Normal'], ['LUNG', 'Clear']], 'v3se'),
-      investigationResults: termRows([['Blood Sugar', 'FBS 7.1 mmol/L'], ['Lipid profile', 'LDL 3.4 mmol/L'], ['ECG', 'Normal sinus rhythm']], 'v3ir'),
-      referredBy: '', referredTo: 'Ophthalmology (annual retinal screening)',
-      chiefComplaints: textRows('v3cc', ['Routine diabetes and hypertension follow-up', 'No new complaints']),
-      diagnosis: textRows('v3dx', ['Type 2 diabetes mellitus, improving control', 'Hypertension, controlled']),
-      generalExaminations: [],
-      investigations: textRows('v3inv', ['HbA1c after 3 months', 'Urine ACR']),
-      ancPncNotes: textRows('v3anc', ['N/A']),
-      rxList: rxRows('v3', [['Tab.', 'Metformin', '500 mg', '1-0-1', '60 days', 'After meals'], ['Tab.', 'Amlodipine', '5 mg', '1-0-0', '60 days', 'Morning']]),
-      adviceList: textRows('v3adv', ['Continue diet and exercise', 'Daily foot inspection', 'Annual eye check']),
-      followUps: textRows('v3fu', ['After 2 months with HbA1c report']),
-    },
+    // Mistake: second medicine written without frequency or duration.
+    demoVisit(9101, '2026-03-10', {
+      heightFeet: '5', heightInch: '7', weight: '78', bmi: '26.93', bsa: '1.91',
+      onExamination: NORMAL_OE('d1v1oe'),
+      healthScreening: termRows([['Blood Pressure', '146/92 mmHg'], ['Pulse Rate', '84 bpm']], 'd1v1hs'),
+      investigationResults: termRows([['Blood Sugar', 'FBS 10.4 mmol/L'], ['HbA1c', '8.6 %']], 'd1v1ir'),
+      chiefComplaints: textRows('d1v1cc', ['Increased thirst and frequent urination for 1 month']),
+      pastHistory: textRows('d1v1hx', ['Hypertension']),
+      diagnosis: textRows('d1v1dx', ['Type 2 diabetes mellitus', 'Essential hypertension']),
+      investigations: textRows('d1v1inv', ['Serum creatinine', 'Lipid profile']),
+      rxList: rxRows('d1v1', [['Tab.', 'Metformin', '500 mg', '1-0-1', '30 days', 'After meals'], ['Tab.', 'Glimepiride', '2 mg', '', '', ''], ['Tab.', 'Amlodipine', '5 mg', '1-0-0', '30 days', 'Morning']]),
+      adviceList: textRows('d1v1adv', ['Diabetic diet', 'Walk 30 minutes daily']),
+      followUps: textRows('d1v1fu', ['After 1 month']),
+    }),
+    // Mistake: long NSAID course in a hypertensive diabetic, no stomach protection.
+    demoVisit(9102, '2026-05-22', {
+      weight: '78',
+      healthScreening: termRows([['Blood Pressure', '152/96 mmHg']], 'd1v2hs'),
+      systemicExamination: termRows([['KNEES', 'Crepitus both knees, no effusion']], 'd1v2se'),
+      chiefComplaints: textRows('d1v2cc', ['Pain in both knees for 3 months, worse on walking']),
+      pastHistory: textRows('d1v2hx', ['Type 2 diabetes', 'Hypertension']),
+      diagnosis: textRows('d1v2dx', ['Osteoarthritis of both knees']),
+      investigations: textRows('d1v2inv', ['N/A']),
+      rxList: rxRows('d1v2', [['Tab.', 'Diclofenac', '50 mg', '1-0-1', '60 days', 'After meals'], ['Tab.', 'Metformin', '500 mg', '1-0-1', 'Continue', 'After meals'], ['Tab.', 'Amlodipine', '5 mg', '1-0-0', 'Continue', 'Morning']]),
+      adviceList: textRows('d1v2adv', ['Knee exercises']),
+    }),
+    // Mistakes: antibiotic for a viral cold, and paracetamol twice (Napa is paracetamol).
+    demoVisit(9103, '2026-07-15', {
+      healthScreening: termRows([['Temperature', '100.4 °F'], ['Blood Pressure', '138/88 mmHg']], 'd1v3hs'),
+      chiefComplaints: textRows('d1v3cc', ['Runny nose, sore throat and fever for 2 days']),
+      pastHistory: textRows('d1v3hx', ['Type 2 diabetes', 'Hypertension']),
+      diagnosis: textRows('d1v3dx', ['Common cold (viral upper respiratory infection)']),
+      investigations: textRows('d1v3inv', ['N/A']),
+      rxList: rxRows('d1v3', [['Tab.', 'Azithromycin', '500 mg', '1-0-0', '5 days', 'Before meals'], ['Tab.', 'Paracetamol', '500 mg', '1-1-1', '3 days', 'After meals'], ['Tab.', 'Napa Extra', '500 mg', '1-1-1', '3 days', 'If fever']]),
+      adviceList: textRows('d1v3adv', ['Rest', 'Plenty of fluids']),
+    }),
+    // Mistake: metformin dose doubled although kidney function has fallen.
+    demoVisit(9104, '2026-10-18', {
+      weight: '76',
+      healthScreening: termRows([['Blood Pressure', '134/84 mmHg']], 'd1v4hs'),
+      investigationResults: termRows([['Serum creatinine', '1.9 mg/dL (eGFR 35)'], ['HbA1c', '7.9 %']], 'd1v4ir'),
+      chiefComplaints: textRows('d1v4cc', ['Diabetes follow-up, sugar still high']),
+      pastHistory: textRows('d1v4hx', ['Type 2 diabetes', 'Hypertension']),
+      diagnosis: textRows('d1v4dx', ['Type 2 diabetes mellitus, poorly controlled', 'Chronic kidney disease stage 3b']),
+      investigations: textRows('d1v4inv', ['Urine ACR']),
+      rxList: rxRows('d1v4', [['Tab.', 'Metformin', '1000 mg', '1-0-1', '60 days', 'After meals'], ['Tab.', 'Diclofenac', '50 mg', '1-0-1', '30 days', 'If knee pain'], ['Tab.', 'Amlodipine', '5 mg', '1-0-0', '60 days', 'Morning']]),
+      adviceList: textRows('d1v4adv', ['Diabetic diet']),
+      followUps: textRows('d1v4fu', ['After 2 months']),
+    }),
   ],
+  // Pregnant woman.
   2: [
-    {
-      id: 9004, date: 'Thursday, 10 November 2022', dateISO: '2022-11-10',
-      heightFeet: '5', heightInch: '4', weight: '62', bmi: '23.46', bsa: '1.66',
-      onExamination: termRows([['ANEMIA', 'Mild pallor'], ['DEHYDRATION', 'Absent'], ['JAUNDICE', 'Absent']], 'v4oe'),
-      healthScreening: termRows([['Blood Pressure', '112/70 mmHg'], ['Temperature', '98.0 °F'], ['Pulse Rate', '88 /min']], 'v4hs'),
-      systemicExamination: termRows([['EDEMA', 'Absent'], ['ABDOMEN', 'Uterus corresponds to ~20 weeks'], ['HEART', 'Normal'], ['LUNG', 'Clear']], 'v4se'),
-      investigationResults: termRows([['Blood Sugar', 'Random 5.4 mmol/L'], ['Urine R/E', 'Normal'], ['Ultrasound', 'Single live fetus, normal liquor']], 'v4ir'),
-      referredBy: '', referredTo: '',
-      chiefComplaints: textRows('v4cc', ['Routine antenatal check-up', 'Mild fatigue']),
-      diagnosis: textRows('v4dx', ['Pregnancy ~20 weeks, mild anemia']),
-      generalExaminations: [],
-      investigations: textRows('v4inv', ['CBC with Hb', 'Serum ferritin']),
-      ancPncNotes: textRows('v4anc', ['Gravida 1, Para 0', 'Fetal movement felt', 'Tetanus toxoid dose advised']),
-      rxList: rxRows('v4', [['Tab.', 'Ferrous fumarate + folic acid', '', '1-0-0', '30 days', 'After lunch, not with tea'], ['Tab.', 'Calcium', '500 mg', '0-0-1', '30 days', 'At night']]),
-      adviceList: textRows('v4adv', ['Iron-rich diet', 'Adequate rest', 'Report bleeding, severe headache or reduced fetal movement immediately']),
-      followUps: textRows('v4fu', ['After 4 weeks for next ANC visit']),
-    },
+    // Mistake: ciprofloxacin for a urine infection in pregnancy.
+    demoVisit(9201, '2026-06-08', {
+      weight: '54',
+      healthScreening: termRows([['Temperature', '99.2 °F'], ['Blood Pressure', '110/70 mmHg']], 'd2v1hs'),
+      investigationResults: termRows([['Urine R/E', 'Pus cells 15-20/HPF'], ['Ultrasound', 'Single live intrauterine pregnancy, 10 weeks']], 'd2v1ir'),
+      ancPncNotes: textRows('d2v1anc', ['Gravida 1, Para 0', '10 weeks pregnant']),
+      chiefComplaints: textRows('d2v1cc', ['Burning on passing urine for 3 days']),
+      pastHistory: textRows('d2v1hx', ['Currently pregnant']),
+      diagnosis: textRows('d2v1dx', ['Urinary tract infection in pregnancy']),
+      investigations: textRows('d2v1inv', ['Urine culture']),
+      rxList: rxRows('d2v1', [['Tab.', 'Ciprofloxacin', '500 mg', '1-0-1', '7 days', 'After meals'], ['Tab.', 'Folic acid', '5 mg', '1-0-0', '30 days', 'After meals']]),
+      adviceList: textRows('d2v1adv', ['Drink plenty of water']),
+    }),
+    // Mistake: enalapril (an ACE inhibitor) for high blood pressure in pregnancy.
+    demoVisit(9202, '2026-08-17', {
+      weight: '58',
+      healthScreening: termRows([['Blood Pressure', '150/100 mmHg'], ['Pulse Rate', '90 bpm']], 'd2v2hs'),
+      investigationResults: termRows([['Urine R/E', 'Protein trace']], 'd2v2ir'),
+      ancPncNotes: textRows('d2v2anc', ['Gravida 1, Para 0', '20 weeks pregnant', 'Fetal movement felt']),
+      chiefComplaints: textRows('d2v2cc', ['Routine antenatal check-up', 'Mild headache']),
+      pastHistory: textRows('d2v2hx', ['Currently pregnant']),
+      diagnosis: textRows('d2v2dx', ['Gestational hypertension']),
+      investigations: textRows('d2v2inv', ['Urine protein', 'Liver function tests']),
+      rxList: rxRows('d2v2', [['Tab.', 'Enalapril', '5 mg', '1-0-0', '30 days', 'Morning'], ['Tab.', 'Calcium', '500 mg', '0-1-0', '30 days', 'After lunch']]),
+      adviceList: textRows('d2v2adv', ['Low-salt diet']),
+    }),
+    // Mistakes: iron taken with tea and with calcium at the same time; iron written without duration.
+    demoVisit(9203, '2026-10-14', {
+      weight: '61',
+      onExamination: termRows([['ANEMIA', 'Mild pallor'], ['DEHYDRATION', 'Absent'], ['JAUNDICE', 'Absent']], 'd2v3oe'),
+      healthScreening: termRows([['Blood Pressure', '132/86 mmHg']], 'd2v3hs'),
+      investigationResults: termRows([['CBC', 'Hb 9.2 g/dL, MCV 72 fL']], 'd2v3ir'),
+      ancPncNotes: textRows('d2v3anc', ['Gravida 1, Para 0', '28 weeks pregnant']),
+      chiefComplaints: textRows('d2v3cc', ['Tiredness for 2 weeks']),
+      pastHistory: textRows('d2v3hx', ['Currently pregnant']),
+      diagnosis: textRows('d2v3dx', ['Iron deficiency anaemia in pregnancy']),
+      investigations: textRows('d2v3inv', ['Serum ferritin']),
+      rxList: rxRows('d2v3', [['Tab.', 'Ferrous sulphate', '200 mg', '1-0-0', '', 'With morning tea'], ['Tab.', 'Calcium', '500 mg', '1-0-0', '30 days', 'With the iron tablet']]),
+      adviceList: textRows('d2v3adv', ['Iron-rich food']),
+      followUps: textRows('d2v3fu', ['After 4 weeks']),
+    }),
   ],
+  // Child, 4 years, about 15 kg.
   3: [
-    {
-      id: 9005, date: 'Saturday, 05 November 2022', dateISO: '2022-11-05',
-      heightFeet: '5', heightInch: '6', weight: '70', bmi: '24.91', bsa: '1.79',
-      onExamination: termRows([['ANEMIA', 'Absent'], ['DEHYDRATION', 'Absent'], ['JAUNDICE', 'Absent']], 'v5oe'),
-      healthScreening: termRows([['Blood Pressure', '152/94 mmHg'], ['Temperature', '97.9 °F'], ['Pulse Rate', '72 /min']], 'v5hs'),
-      systemicExamination: termRows([['KNEES', 'Crepitus bilaterally, no effusion'], ['ABDOMEN', 'Soft'], ['HEART', 'Normal'], ['LUNG', 'Clear']], 'v5se'),
-      investigationResults: termRows([['ECG', 'Left ventricular hypertrophy pattern'], ['Urine R/E', 'Normal']], 'v5ir'),
-      referredBy: '', referredTo: '',
-      chiefComplaints: textRows('v5cc', ['Knee pain on walking for 3 months', 'Known hypertension, irregular medication']),
-      diagnosis: textRows('v5dx', ['Hypertension', 'Osteoarthritis of both knees']),
-      generalExaminations: [],
-      investigations: textRows('v5inv', ['X-ray both knees (weight bearing)', 'Serum creatinine']),
-      ancPncNotes: textRows('v5anc', ['N/A']),
-      rxList: rxRows('v5', [['Tab.', 'Amlodipine', '5 mg', '1-0-0', '30 days', 'Morning, daily without gaps'], ['Tab.', 'Napa', '500 mg', '1-0-1', '10 days', 'If pain; avoid NSAIDs']]),
-      adviceList: textRows('v5adv', ['Regular quadriceps-strengthening exercises', 'Avoid prolonged stair climbing', 'Reduce salt intake']),
-      followUps: textRows('v5fu', ['After 2 weeks with X-ray and creatinine report']),
-    },
+    // Mistake: aspirin for fever in a child.
+    demoVisit(9301, '2026-04-12', {
+      weight: '14',
+      healthScreening: termRows([['Temperature', '102 °F'], ['Pulse Rate', '120 bpm']], 'd3v1hs'),
+      chiefComplaints: textRows('d3v1cc', ['Fever and cough for 2 days']),
+      diagnosis: textRows('d3v1dx', ['Viral fever']),
+      investigations: textRows('d3v1inv', ['N/A']),
+      rxList: rxRows('d3v1', [['Tab.', 'Aspirin', '300 mg', '1-1-1', '3 days', 'After meals']]),
+      adviceList: textRows('d3v1adv', ['Sponge with lukewarm water']),
+    }),
+    // Mistakes: loperamide in a child under 6 and no ORS for diarrhoea.
+    demoVisit(9302, '2026-07-03', {
+      weight: '14.5',
+      onExamination: termRows([['ANEMIA', 'Absent'], ['DEHYDRATION', 'Present'], ['JAUNDICE', 'Absent']], 'd3v2oe'),
+      healthScreening: termRows([['Temperature', '99.8 °F']], 'd3v2hs'),
+      chiefComplaints: textRows('d3v2cc', ['Watery stool 6-7 times a day for 2 days']),
+      diagnosis: textRows('d3v2dx', ['Acute watery diarrhoea with some dehydration']),
+      investigations: textRows('d3v2inv', ['N/A']),
+      rxList: rxRows('d3v2', [['Syp.', 'Loperamide', '1 mg/5 ml', '1-1-1', '3 days', 'After each loose stool'], ['Syp.', 'Ciprofloxacin', '250 mg/5 ml', '1-0-1', '5 days', 'After meals']]),
+      adviceList: textRows('d3v2adv', ['Continue feeding']),
+    }),
+    // Mistake: adult amoxicillin capsule dose for a 15 kg child.
+    demoVisit(9303, '2026-09-22', {
+      weight: '15',
+      healthScreening: termRows([['Temperature', '101 °F']], 'd3v3hs'),
+      systemicExamination: termRows([['EAR', 'Right eardrum red and bulging']], 'd3v3se'),
+      chiefComplaints: textRows('d3v3cc', ['Right ear pain and fever for 1 day']),
+      diagnosis: textRows('d3v3dx', ['Acute otitis media, right ear']),
+      investigations: textRows('d3v3inv', ['N/A']),
+      rxList: rxRows('d3v3', [['Cap.', 'Amoxicillin', '500 mg', '1-1-1', '7 days', 'After meals'], ['Syp.', 'Paracetamol', '120 mg/5 ml', '2 tsp 1-1-1', '3 days', 'If fever']]),
+      adviceList: textRows('d3v3adv', ['Keep the ear dry']),
+      followUps: textRows('d3v3fu', ['After 3 days if no better']),
+    }),
   ],
 };
 
 INITIAL_PATIENTS.forEach(pt => { if (SAMPLE_VISITS[pt.id]) pt.visitHistory = SAMPLE_VISITS[pt.id]; });
+
+// Pilot: each signed-in doctor's patient list is kept on the server in their own account (/api/patients).
+const loadAccountPatients = async () => {
+  const res = await fetch('/api/patients', { headers: { Accept: 'application/json' } });
+  const json = await res.json();
+  if (!res.ok || !json.success) throw new Error(json.error || `HTTP ${res.status}`);
+  return json.patients;   // null when the account has no list yet
+};
+const saveAccountPatients = async (patients) => {
+  const res = await fetch('/api/patients', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ patients }) });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json.success) throw new Error(json.error || `HTTP ${res.status}`);
+};
 
 // ==========================================
 // HELPERS
@@ -3146,7 +3208,7 @@ const PatientListPage = ({ patients, selectedPatient, onSelectPatient, onAddNew,
               <button type="button" onClick={() => setMobilePane('list')} className="flex items-center gap-1.5 px-1 pb-3 text-sm font-semibold text-[#0CAAFF] lg:hidden"><ArrowLeft size={16} /> All patients</button>
               <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-r from-[#3F67D6] via-[#2F7BEA] to-[#0CAAFF] p-5 text-white sm:p-7">
                 <div className="absolute -right-12 -top-16 h-52 w-52 rounded-full bg-white/10" />
-                <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="relative flex flex-wrap items-center justify-between gap-5">
                   <div className="flex items-center gap-4">
                     <div className="rounded-full ring-4 ring-white/30"><Avatar name={selectedPatient.name} size={68} /></div>
                     <div className="min-w-0">
@@ -3305,27 +3367,82 @@ export default function App() {
     }
   }, [completedSections]);
 
+  // Patients kept in this browser by older app versions. The old demo patients (ids 1-5) are left out; patients the
+  // doctor added are kept.
+  const legacyBrowserPatients = () => {
+    try {
+      return (JSON.parse(localStorage.getItem('patientsList') || '[]') || [])
+        .filter(pt => pt && !pt.demo && !(Number(pt.id) >= 1 && Number(pt.id) <= 5));
+    } catch { return []; }
+  };
+  const preparePatient = (pt) => {
+    const migrated = { ...pt, pastHistory: patientPastHistory(pt), tags: [], tagColors: {}, visitHistory: (pt.visitHistory || []).map(migrateVisit) };
+    // Demo safety net: a demo patient saved without its visits gets the synthetic visits back.
+    return (pt.demo && SAMPLE_VISITS[pt.id] && migrated.visitHistory.length === 0)
+      ? { ...migrated, visitHistory: SAMPLE_VISITS[pt.id], visits: Math.max(pt.visits || 0, SAMPLE_VISITS[pt.id].length) }
+      : migrated;
+  };
+
+  // Pilot: the list lives in the signed-in doctor's account on the server, so it is empty until it has loaded.
+  const pilotAccount = Boolean(DOCTOR_PROFILE.pilot);
+  const [patientsSync, setPatientsSync] = useState(pilotAccount ? 'loading' : 'browser');   // loading | ready | error | browser
+  const [patientsSaveFailed, setPatientsSaveFailed] = useState(false);
   const [patientsList, setPatientsList] = useState(() => {
+    if (pilotAccount) return [];
     const savedVersion = localStorage.getItem('appDataVersion');
     const saved = localStorage.getItem('patientsList');
     if (savedVersion !== APP_DATA_VERSION || !saved) {
+      const list = [...INITIAL_PATIENTS, ...legacyBrowserPatients().map(preparePatient)];
       localStorage.setItem('appDataVersion', APP_DATA_VERSION);
-      localStorage.setItem('patientsList', JSON.stringify(INITIAL_PATIENTS));
-      return INITIAL_PATIENTS;
+      localStorage.setItem('patientsList', JSON.stringify(list));
+      return list;
     }
-    return JSON.parse(saved).map(pt => {
-      const migrated = { ...pt, pastHistory: patientPastHistory(pt), tags: [], tagColors: {}, visitHistory: (pt.visitHistory || []).map(migrateVisit) };
-      // Demo safety net: stale saved data (e.g. after hot-reload) gets the synthetic visits back.
-      return (SAMPLE_VISITS[pt.id] && migrated.visitHistory.length === 0)
-        ? { ...migrated, visitHistory: SAMPLE_VISITS[pt.id], visits: Math.max(pt.visits || 0, SAMPLE_VISITS[pt.id].length) }
-        : migrated;
-    });
+    return JSON.parse(saved).map(preparePatient);
   });
 
+  const loadPatientsFromAccount = async () => {
+    setPatientsSync('loading');
+    try {
+      const stored = await loadAccountPatients();
+      if (Array.isArray(stored)) {
+        setPatientsList(stored.map(preparePatient));
+      } else {
+        // First sign-in with this version: start with the demo patients plus any patients this browser still holds
+        // from before, and move them into the account (the browser copy is then cleared).
+        const first = [...INITIAL_PATIENTS, ...legacyBrowserPatients().map(preparePatient)];
+        await saveAccountPatients(first);
+        try { localStorage.removeItem('patientsList'); } catch { /* storage unavailable */ }
+        setPatientsList(first);
+      }
+      setPatientsSync('ready');
+    } catch (err) {
+      console.warn('Could not load the patient list from the account', err);
+      setPatientsSync('error');
+    }
+  };
+
   useEffect(() => {
+    if (pilotAccount) void loadPatientsFromAccount();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (pilotAccount) {
+      if (patientsSync !== 'ready') return undefined;   // never overwrite the account with a list that did not load
+      const timer = setTimeout(() => {
+        saveAccountPatients(patientsList)
+          .then(() => setPatientsSaveFailed(false))
+          .catch(err => {
+            console.warn('Could not save the patient list to the account', err);
+            setPatientsSaveFailed(true);
+          });
+      }, 500);
+      return () => clearTimeout(timer);
+    }
     try { localStorage.setItem('patientsList', JSON.stringify(patientsList)); } catch (err) { console.warn('Could not persist patients (storage full?)', err); }
     localStorage.setItem('appDataVersion', APP_DATA_VERSION);
-  }, [patientsList]);
+    return undefined;
+  }, [patientsList, patientsSync, pilotAccount]);
 
   const [chiefComplaints, setChiefComplaints] = useState([{ id: 1, text: '' }]);
   const [pastHistory, setPastHistory] = useState(() => emptyPastHistoryFields());
@@ -3719,8 +3836,17 @@ export default function App() {
         <Sidebar currentPage={currentPage} onNavigate={handleNavigate} canOpenPrescription={Boolean(activePatient)} />
 
         <main className="custom-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto rounded-t-[32px] bg-white px-4 pb-28 pt-5 sm:px-6 lg:overflow-hidden lg:rounded-tr-none lg:rounded-tl-[44px] lg:p-8">
+          {pilotAccount && currentPage !== 'prescription' && (patientsSync !== 'ready' || patientsSaveFailed) && (
+            <div className={`mb-4 flex shrink-0 flex-wrap items-center gap-3 rounded-2xl px-4 py-3 text-sm ${patientsSync === 'loading' ? 'bg-[#E3F1FD] text-[#4264D0]' : 'bg-[#E0565F]/10 text-[#B43D46]'}`}>
+              {patientsSync === 'loading' && <><Loader2 size={16} className="animate-spin" /> Loading your patients…</>}
+              {patientsSync === 'error' && <><AlertTriangle size={16} /> Your patient list could not be loaded.
+                <button type="button" onClick={() => void loadPatientsFromAccount()} className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-[#4264D0] shadow-sm">Try again</button></>}
+              {patientsSync === 'ready' && patientsSaveFailed && <><AlertTriangle size={16} /> Your latest patient changes are not saved to your account yet. Check the connection; they are saved on the next change.</>}
+            </div>
+          )}
+
           {currentPage === 'dashboard' && (
-            <DashboardPage patients={patientsList} onAddNew={() => { setIsAddModalOpen(true); setCurrentPage('patients'); }} onFindPatient={handleNavigateToPatients} />
+            <DashboardPage key={patientsSync} patients={patientsList} onAddNew={() => { setIsAddModalOpen(true); setCurrentPage('patients'); }} onFindPatient={handleNavigateToPatients} />
           )}
 
           {currentPage === 'patients' && (
