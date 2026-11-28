@@ -1,0 +1,104 @@
+{
+ "assumptions": {
+  "tariff_tk_per_kwh": 12.0,
+  "rest_of_pc_w": 120.0,
+  "gpu_idle_w": 30.0,
+  "hours_on_per_day": 10.0,
+  "working_days_per_year": 312,
+  "pc_cost_tk": 600000,
+  "pc_life_years": 3,
+  "internet_tk_per_month": 1500,
+  "rx_per_doctor_per_day": 30,
+  "gpu_wh_per_rx": 0.27
+ },
+ "scenarios": [
+  {
+   "doctors": 10,
+   "rx_per_day": 300,
+   "electricity_tk_day": 19.0,
+   "hardware_tk_day": 641.0,
+   "internet_tk_day": 57.7,
+   "total_tk_day": 717.7,
+   "tk_per_rx": 2.39,
+   "electricity_tk_per_rx": 0.063
+  },
+  {
+   "doctors": 25,
+   "rx_per_day": 750,
+   "electricity_tk_day": 20.4,
+   "hardware_tk_day": 641.0,
+   "internet_tk_day": 57.7,
+   "total_tk_day": 719.1,
+   "tk_per_rx": 0.96,
+   "electricity_tk_per_rx": 0.027
+  },
+  {
+   "doctors": 50,
+   "rx_per_day": 1500,
+   "electricity_tk_day": 22.9,
+   "hardware_tk_day": 641.0,
+   "internet_tk_day": 57.7,
+   "total_tk_day": 721.6,
+   "tk_per_rx": 0.48,
+   "electricity_tk_per_rx": 0.015
+  },
+  {
+   "doctors": 75,
+   "rx_per_day": 2250,
+   "electricity_tk_day": 25.3,
+   "hardware_tk_day": 641.0,
+   "internet_tk_day": 57.7,
+   "total_tk_day": 724.0,
+   "tk_per_rx": 0.32,
+   "electricity_tk_per_rx": 0.011
+  }
+ ],
+ "worst_case": [
+  {
+   "doctors": 10,
+   "rx_per_day": 200,
+   "electricity_tk_day": 23.3,
+   "hardware_tk_day": 1602.6,
+   "internet_tk_day": 57.7,
+   "total_tk_day": 1683.6,
+   "tk_per_rx": 8.42,
+   "electricity_tk_per_rx": 0.117
+  },
+  {
+   "doctors": 25,
+   "rx_per_day": 500,
+   "electricity_tk_day": 24.5,
+   "hardware_tk_day": 1602.6,
+   "internet_tk_day": 57.7,
+   "total_tk_day": 1684.8,
+   "tk_per_rx": 3.37,
+   "electricity_tk_per_rx": 0.049
+  },
+  {
+   "doctors": 50,
+   "rx_per_day": 1000,
+   "electricity_tk_day": 26.6,
+   "hardware_tk_day": 1602.6,
+   "internet_tk_day": 57.7,
+   "total_tk_day": 1686.8,
+   "tk_per_rx": 1.69,
+   "electricity_tk_per_rx": 0.027
+  }
+ ],
+ "breakeven_rx_per_day": 72,
+ "capacity": [
+  {
+   "label": "Busy OPD (1 prescription / 4 min)",
+   "checks_per_doctor_min": 2.15,
+   "doctors_at_4s": 68,
+   "doctors_at_70pct": 48
+  },
+  {
+   "label": "Normal OPD (1 prescription / 6 min)",
+   "checks_per_doctor_min": 1.43,
+   "doctors_at_4s": 103,
+   "doctors_at_70pct": 72
+  }
+ ],
+ "per_rx_checks": 8.59
+}
