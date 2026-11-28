@@ -2,7 +2,7 @@
  "totals": {
   "caught": 18,
   "missed": 3,
-  "wrong": 3
+  "wrong": 0
  },
  "results": [
   {
@@ -141,13 +141,7 @@
    "known_gap": false,
    "caught": 1,
    "missed": 0,
-   "wrong": [
-    [
-     "rx",
-     "Rx.contra",
-     "Napa 500 mg (1 + 1 + 1) - (3 day(s)) [After meal]"
-    ]
-   ],
+   "wrong": [],
    "alerts": [
     {
      "section": "rx",
@@ -160,12 +154,6 @@
      "rule_id": "Rx.demo",
      "evidence": "Diagnosis: Fever | Medication: Napa 500 mg (1 + 1 + 1) - (3 day(s)) [After meal] | Chief_Complaint: Fever for 2 days | Health_Screening: none | Age: 4 | Gender: M",
      "why": "Napa 500 mg three times a day is an adult dose; a 4-year-old (about 18 kg) needs about 15 mg/ kg, so 270 mg per dose."
-    },
-    {
-     "section": "rx",
-     "rule_id": "Rx.contra",
-     "evidence": "Napa 500 mg (1 + 1 + 1) - (3 day(s)) [After meal]",
-     "why": "The prescribed dose of 500 mg is higher than the reference dose of 125-250 mg for children 1-5 years."
     }
    ]
   },
@@ -217,7 +205,7 @@
      "section": "rx",
      "rule_id": "Rx.freq.missing",
      "evidence": "Azmasol 100 mcg - (30 day(s)) [As needed]",
-     "why": "The amount and frequency are not specified in the prescription line."
+     "why": "The amount and frequency of the medication are not specified in the doctor's order."
     }
    ]
   },
@@ -255,7 +243,7 @@
      "section": "rx",
      "rule_id": "Rx.over",
      "evidence": "Diagnosis: Tension headache | Medication: Napa 500 mg (1 + 0 + 1) - (5 day(s)) [After meal], Azithrocin 500 mg (1 + 0 + 0) - (3 day(s)) [After meal] | Chief_Complaint: Headache for 5 days | Health_Screening: none | Age: 38 | Gender: M",
-     "why": "Azithrocin is prescribed, but no infection is diagnosed or complained about."
+     "why": "Azithrocin is prescribed, but no condition that calls for it is recorded in the complaints, diagnosis or past history."
     }
    ]
   },
@@ -270,7 +258,7 @@
      "section": "rx",
      "rule_id": "Rx.contra",
      "evidence": "Naprosyn 500 mg (1 + 0 + 1) - (10 day(s)) [After meal]",
-     "why": "Naproxen is contraindicated in patients with a history of peptic ulcer."
+     "why": "The patient has a history of peptic ulcer and Naproxen is associated with an increased risk of GI bleeding."
     }
    ]
   },
@@ -279,36 +267,13 @@
    "known_gap": false,
    "caught": 1,
    "missed": 0,
-   "wrong": [
-    [
-     "rx",
-     "Rx.contra",
-     "Ecosprin 300 mg (1 + 0 + 1) - (5 day(s)) [After meal]"
-    ],
-    [
-     "rx",
-     "Rx.over",
-     "Ecosprin 300 mg (1 + 0 + 1) - (5 day(s)) [After meal]"
-    ]
-   ],
+   "wrong": [],
    "alerts": [
     {
      "section": "rx",
      "rule_id": "Rx.ddi",
      "evidence": "Warin 5 mg (0 + 0 + 1) - (30 day(s)) [After meal], Ecosprin 300 mg (1 + 0 + 1) - (5 day(s)) [After meal]",
      "why": "Salicylates may enhance the effect of anticoagulants."
-    },
-    {
-     "section": "rx",
-     "rule_id": "Rx.contra",
-     "evidence": "Ecosprin 300 mg (1 + 0 + 1) - (5 day(s)) [After meal]",
-     "why": "Salicylates may enhance the effect of anticoagulants and the patient has a history of atrial fibrillation."
-    },
-    {
-     "section": "rx",
-     "rule_id": "Rx.over",
-     "evidence": "Ecosprin 300 mg (1 + 0 + 1) - (5 day(s)) [After meal]",
-     "why": "There is no mention of arterial occlusive events, myocardial infarction, or pain in the complaints, history, or diagnosis."
     }
    ]
   },
@@ -345,251 +310,251 @@
  "timings": [
   [
    "chiefComplaints",
-   3.0508320999797434
+   3.077020899974741
   ],
   [
    "pastHistory",
-   1.9577149999677204
+   1.9661725999903865
   ],
   [
    "chiefComplaints",
-   2.1402690000250004
+   2.027342699992005
   ],
   [
    "chiefComplaints",
-   0.3713978999876417
+   0.3760639999527484
   ],
   [
    "pastHistory",
-   1.203508599952329
+   1.2060548999579623
   ],
   [
    "chiefComplaints",
-   0.3923685000045225
+   0.38876650005113333
   ],
   [
    "pastHistory",
-   0.37248409999301657
+   0.3771349000162445
   ],
   [
    "chiefComplaints",
-   0.37024150002980605
+   0.3943452999810688
   ],
   [
    "pastHistory",
-   1.2141704999958165
+   1.2488042999757454
   ],
   [
    "chiefComplaints",
-   0.3722025000024587
+   0.4046354999882169
   ],
   [
    "diagnosis",
-   1.5695547999930568
+   1.5832494999631308
   ],
   [
    "chiefComplaints",
-   0.36442479997640476
+   0.3662474000011571
   ],
   [
    "diagnosis",
-   0.3347638999694027
+   0.3469867000239901
   ],
   [
    "chiefComplaints",
-   0.4351215999922715
+   0.43538459995761514
   ],
   [
    "investigations",
-   0.5797474000137299
+   0.6598570999922231
   ],
   [
    "diagnosis",
-   0.3510201000026427
+   0.3353863999946043
   ],
   [
    "chiefComplaints",
-   0.36197660001926124
+   0.3757909999694675
   ],
   [
    "investigations",
-   0.5734067000448704
+   0.6457028000149876
   ],
   [
    "diagnosis",
-   0.3473373000160791
+   0.3664036000263877
   ],
   [
    "chiefComplaints",
-   0.3805996000301093
+   0.40249549999134615
   ],
   [
    "diagnosis",
-   0.3360487999743782
+   0.3528324000071734
   ],
   [
    "rx",
-   3.53930709999986
+   3.2374505000188947
   ],
   [
    "advice",
-   0.43289130000630394
+   0.44098319998010993
   ],
   [
    "chiefComplaints",
-   0.38123860000632703
+   0.3697948000044562
   ],
   [
    "diagnosis",
-   0.3347508000442758
+   0.3607681000139564
   ],
   [
    "rx",
-   1.5329948000144213
+   1.3226348000462167
   ],
   [
    "advice",
-   0.40563200000906363
+   0.43920210003852844
   ],
   [
    "chiefComplaints",
-   0.380124400020577
+   0.3752773000160232
   ],
   [
    "investigations",
-   0.5375461000367068
+   0.6375372000038624
   ],
   [
    "diagnosis",
-   0.3249943000264466
+   0.3736885000253096
   ],
   [
    "rx",
-   0.9880100000300445
+   0.7876465999870561
   ],
   [
    "advice",
-   0.41837690002284944
+   0.4377894999925047
   ],
   [
    "chiefComplaints",
-   0.4547568000270985
+   0.43441649997839704
   ],
   [
    "diagnosis",
-   0.3481329000205733
+   0.3454055999754928
   ],
   [
    "rx",
-   2.7107937000109814
+   2.2897186999907717
   ],
   [
    "chiefComplaints",
-   0.3722425999585539
+   0.3816952999914065
   ],
   [
    "pastHistory",
-   0.3551541999913752
+   0.38698090001707897
   ],
   [
    "diagnosis",
-   0.3407100000185892
+   0.35456249996786937
   ],
   [
    "rx",
-   1.865501900028903
+   1.5252679999684915
   ],
   [
    "chiefComplaints",
-   0.4013151000253856
+   0.37961950001772493
   ],
   [
    "pastHistory",
-   0.35603439999977127
+   0.36577229999238625
   ],
   [
    "diagnosis",
-   0.3564085999969393
+   0.3705152999609709
   ],
   [
    "rx",
-   1.9113157000392675
+   1.4360098999459296
   ],
   [
    "chiefComplaints",
-   0.37780890002613887
+   0.38390469999285415
   ],
   [
    "diagnosis",
-   0.3323497000383213
+   0.3517617000034079
   ],
   [
    "rx",
-   1.9603559999959543
+   1.7464654000359587
   ],
   [
    "chiefComplaints",
-   0.38776850001886487
+   0.39540340000530705
   ],
   [
    "diagnosis",
-   0.33288389997323975
+   0.3454143000417389
   ],
   [
    "rx",
-   2.5769759999820963
+   2.440660799969919
   ],
   [
    "chiefComplaints",
-   0.38177739997627214
+   0.37646509998012334
   ],
   [
    "pastHistory",
-   0.3399531000177376
+   0.3632948999875225
   ],
   [
    "diagnosis",
-   0.34065989998634905
+   0.363314000016544
   ],
   [
    "rx",
-   1.5327793999458663
+   1.3945699000032619
   ],
   [
    "chiefComplaints",
-   0.37953599996399134
+   0.3975853000301868
   ],
   [
    "pastHistory",
-   0.3471836000098847
+   0.366516700014472
   ],
   [
    "diagnosis",
-   0.346843599982094
+   0.36608790000900626
   ],
   [
    "rx",
-   2.0031073999707587
+   1.9362293999874964
   ],
   [
    "chiefComplaints",
-   0.3734038000111468
+   0.39401079999515787
   ],
   [
    "chiefComplaints",
-   0.37845840002410114
+   0.39067350002005696
   ],
   [
    "diagnosis",
-   0.33873610000591725
+   0.3753832000074908
   ],
   [
    "rx",
-   1.8308995999977924
+   1.6773713000002317
   ],
   [
    "advice",
-   0.4115917999879457
+   0.42374759999802336
   ]
  ]
 }

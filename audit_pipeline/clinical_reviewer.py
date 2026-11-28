@@ -94,7 +94,8 @@ is "sex_age_anatomy", not "no_reason"):
   "other"             anything else
 Go through the numbered entries of this section ONE BY ONE ({count} entries) and give a result for every one, even
 when it has no problem. Answer with JSON only:
-{{"entries": [{{"n": 1, "entry": "the exact entry", "problems": [{{"problem": "one short sentence", "severity": "critical|review|documentation", "type": "one type from the list"}}]}}, ... one item for each of the {count} entries]}}
+{{"entries": [{{"n": 1, "problems": [{{"problem": "one short sentence", "severity": "critical|review|documentation", "type": "one type from the list"}}]}}, ... one item for each of the {count} entries]}}
+Refer to each entry by its number "n" only; do not copy the entry's text.
 An entry with no real problem has "problems": []."""
 
 # Types shown to the doctor: the ones the local reviewer judged reliably in testing (benchmark/live_review_probe*.log,
@@ -123,6 +124,11 @@ def section_info(section_key: str) -> tuple[str, str, str, str]:
 
 
 def _entries(key: str, value: str) -> list[str]:
+    if key == "Medication":
+        # A comma inside a line's brackets is part of it: "Napa ... [After meal, if fever]" is one medicine.
+        from .finetune_prompt import medicine_lines
+
+        return medicine_lines({"Medication": value})
     if "\n" in value:
         parts = value.split("\n")
     elif key in _LIST_SPLIT:
@@ -300,14 +306,29 @@ def side_once(row: Mapping[str, Any], section_key: str, problems: list[dict[str,
     return out
 
 
-def parse_problems(text: str) -> list[dict[str, str]]:
+def section_entries(row: Mapping[str, Any], section_key: str) -> list[str]:
+    """The section's entries, numbered from 1 as in the prompt (build_messages)."""
+    field = section_info(section_key)[2]
+    return _entries(field, str(row.get(field, "") or ""))
+
+
+def _entry_text(e: Mapping[str, Any], entries: list[str]) -> str:
+    # The answer names each entry by its number (copying every line's text made a medicine review take 3 s even
+    # with nothing to report); an older answer that still copies the text keeps it.
+    n = str(e.get("n", "")).strip()
+    if n.isdigit() and 1 <= int(n) <= len(entries):
+        return entries[int(n) - 1]
+    return str(e.get("entry", ""))
+
+
+def parse_problems(text: str, entries: list[str] | None = None) -> list[dict[str, str]]:
     data = _first_json(text)
     if not isinstance(data, Mapping):
         return []
-    # Entry-by-entry answer {"entries": [{"entry", "problems": [...]}]}: flatten, each problem keeps its entry.
+    # Entry-by-entry answer {"entries": [{"n", "problems": [...]}]}: flatten, each problem keeps its entry.
     if isinstance(data.get("entries"), list):
         problems = [
-            {**p, "entry": str(e.get("entry", ""))}
+            {**p, "entry": _entry_text(e, entries or [])}
             for e in data["entries"]
             if isinstance(e, Mapping)
             for p in (e.get("problems") or [])

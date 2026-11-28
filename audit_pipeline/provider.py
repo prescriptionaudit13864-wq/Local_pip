@@ -96,22 +96,54 @@ def _one_choice_alert_per_medicines(findings: list[dict[str, Any]], fields: Mapp
         evidence = str(item.get("evidence", ""))
         return frozenset(line for line in lines if line and line in evidence)
 
-    asked = [
+    def asked(item: Mapping[str, Any]) -> bool:
+        return str(item.get("candidate_id", "")).endswith(":question")
+
+    # The fast check's own duplicate (Rx.dup.class) counts too: Napa and Ace (both paracetamol) came back as the fast
+    # check's duplicate and the interaction question's answer, two alerts for one problem (pilot, Nov 2026).
+    pairs = [
         item
         for item in findings
-        if _trained_rule(item.get("rule_id", "")) in _PAIR_RULES
-        and str(item.get("candidate_id", "")).endswith(":question")
-        and len(named(item)) >= 2
+        if _trained_rule(item.get("rule_id", "")) in _PAIR_RULES and len(named(item)) >= 2
     ]
     dropped: list[Mapping[str, Any]] = []
-    for item in asked:
-        others = [o for o in asked if o is not item and named(o) == named(item) and o["rule_id"] != item["rule_id"]]
-        if not others or any(item is d for d in dropped) or any(o is d for o in others for d in dropped):
+    for item in pairs:
+        rule = _trained_rule(item["rule_id"])
+        others = [o for o in pairs if o is not item and named(o) == named(item) and _trained_rule(o["rule_id"]) != rule]
+        if not others or not (asked(item) or any(asked(o) for o in others)):
+            continue
+        if any(item is d for d in dropped) or any(o is d for o in others for d in dropped):
             continue
         same = _same_class(named(item), fields)
         keep = "Rx.ddi" if same is False else "Rx.dup"
-        dropped += [x for x in (item, *others) if x["rule_id"] != keep]
-    return [item for item in findings if not any(item is d for d in dropped)]
+        # Only a question's answer is dropped; a fast-check finding stays.
+        dropped += [x for x in (item, *others) if _trained_rule(x["rule_id"]) != keep and asked(x)]
+    findings = [item for item in findings if not any(item is d for d in dropped)]
+
+    # "Unsafe for this patient" and "no reason" answers on a medicine that already has an alert restated that alert
+    # under another label: Napa for a 4-year-old had the child-dose alert plus both of these, Ecosprin with warfarin
+    # the interaction plus both (live suite on vLLM, Nov 2026). One alert per medicine from these two questions.
+    def restated(item: Mapping[str, Any]) -> bool:
+        return asked(item) and _trained_rule(item.get("rule_id", "")) in {"Rx.contra", "Rx.over"}
+
+    # A missing dose or duration is a different problem: it does not hide "no reason for this medicine" (an antibiotic
+    # without an infection and without a duration is two errors). "No reason" is kept before "unsafe": on the pilot
+    # set the two often named the same antibiotic, and "no reason" was the right one.
+    detail = {"Rx.freq.missing", "Rx.duration.missing", "Rx.instr"}
+    covered = {
+        line
+        for item in findings
+        if not restated(item) and str(item.get("rule_id", "")) not in detail
+        for line in named(item)
+    }
+    later = sorted((item for item in findings if restated(item)), key=lambda i: i.get("rule_id") != "Rx.over")
+    gone: list[Mapping[str, Any]] = []
+    for item in later:
+        lines_named = named(item)
+        if lines_named & covered:
+            gone.append(item)
+        covered |= lines_named
+    return [item for item in findings if not any(item is g for g in gone)]
 
 
 def _trained_rule(rule_id: Any) -> str:
@@ -925,18 +957,12 @@ class LocalChatProvider:
             replies.append(response.choices[0].message.content or "")
         return replies
 
-    def _questions_and_review(self, prompt: str, result: dict[str, Any]) -> dict[str, Any]:
-        """After the fast check, in one batch on the base model:
-
-        - a YES/NO question for each candidate of a question rule (a medicine line with no schedule, ...);
-        - for the medicines, the choice-of-medicine questions over the whole list (duplicate, no indication,
-          unsafe for this patient, interaction), each pointed at the medicine lines the answer names;
-        - a second opinion on each fast-check finding of a rule in FINETUNE_VERIFY_RULES; a clear NO drops it.
-        """
+    def _knowledge_questions(self, prompt: str, raised: set[str] | None = None) -> list[tuple[Mapping[str, Any], str]]:
+        """The questions that do not depend on the fast check's answer: one per candidate of a question rule (a
+        medicine line with no schedule, ...) and, for the medicines, the choice-of-medicine questions over the whole
+        list (duplicate, no indication, unsafe for this patient, interaction)."""
         task = parse_section_task(prompt)
-        section = str(task.get("section", "")).strip()
         fields = task.get("fields_used") or {}
-        findings = list(result.get("findings") or [])
         asked: list[tuple[Mapping[str, Any], str]] = []
         for candidate in flatten_candidates(task.get("candidates")):
             if str(candidate.get("rule_id", "")).strip() not in self.question_rules:
@@ -944,17 +970,50 @@ class LocalChatProvider:
             question = build_knowledge_question(candidate, fields)
             if question is not None:
                 asked.append((candidate, question))
-        if section == "Rx":
-            # A rule the fast check already raised is not asked again (Rx.dup.class is the fast check's Rx.dup).
-            raised = {_trained_rule(item.get("rule_id", "")) for item in findings}
-            asked += build_prescription_questions(fields, self.question_rules - raised)
+        if str(task.get("section", "")).strip() == "Rx":
+            asked += build_prescription_questions(fields, self.question_rules - (raised or set()))
+        return asked
+
+    def _questions_and_review(
+        self,
+        prompt: str,
+        result: dict[str, Any],
+        early: tuple[list[tuple[Mapping[str, Any], str]], list[str]] | None = None,
+    ) -> dict[str, Any]:
+        """After the fast check, on the base model:
+
+        - a YES/NO question for each candidate of a question rule (a medicine line with no schedule, ...);
+        - for the medicines, the choice-of-medicine questions over the whole list (duplicate, no indication,
+          unsafe for this patient, interaction), each pointed at the medicine lines the answer names;
+        - a second opinion on each fast-check finding of a rule in FINETUNE_VERIFY_RULES; a clear NO drops it.
+
+        `early`: the first two kinds, already asked and answered while the fast check ran (a server that answers
+        requests side by side, see _audit_locked). The second opinions then go in one batch with the second look.
+        """
+        task = parse_section_task(prompt)
+        section = str(task.get("section", "")).strip()
+        fields = task.get("fields_used") or {}
+        findings = list(result.get("findings") or [])
+        # A rule the fast check already raised is not asked again (Rx.dup.class is the fast check's Rx.dup).
+        raised = {_trained_rule(item.get("rule_id", "")) for item in findings} if section == "Rx" else set()
         verify = [item for item in findings if _trained_rule(item.get("rule_id", "")) in self.verify_rules]
         verify_questions = [build_verify_question(item, section, fields) for item in verify]
-        replies = self._ask([question for _, question in asked] + verify_questions)
-        asked_replies, verify_replies = replies[: len(asked)], replies[len(asked) :]
-
-        dropped = [item for item, answer in zip(verify, verify_replies, strict=False) if answer_is_no(answer)]
-        findings = [item for item in findings if not any(item is gone for gone in dropped)]
+        verify_later = early is not None
+        if early is None:
+            asked = self._knowledge_questions(prompt, raised)
+            replies = self._ask([question for _, question in asked] + verify_questions)
+            asked_replies, verify_replies = replies[: len(asked)], replies[len(asked) :]
+            dropped = [item for item, answer in zip(verify, verify_replies, strict=False) if answer_is_no(answer)]
+            findings = [item for item in findings if not any(item is gone for gone in dropped)]
+        else:
+            kept = [
+                (pair, answer)
+                for pair, answer in zip(early[0], early[1], strict=False)
+                if not (str(pair[0].get("rule_id", "")) in PRESCRIPTION_QUESTIONS and pair[0].get("rule_id") in raised)
+            ]
+            asked = [pair for pair, _ in kept]
+            asked_replies = [answer for _, answer in kept]
+            verify_replies = []
 
         def key(item: Mapping[str, Any]) -> tuple[str, str, str]:
             # Rule-engine candidates often have no candidate_id, so the rule and line identify a finding too.
@@ -977,11 +1036,16 @@ class LocalChatProvider:
         # a medicine and then says the condition is not written ("contraindicated in hepatic disease, but no such
         # condition..."). The same model re-judges each one as a senior physician; a clear NO drops it.
         named = [item for item in findings if item.get("candidate_id", "").endswith(":question")]
-        if named:
-            second = self._ask([build_verify_question(item, section, fields) for item in named])
+        later = verify_questions if verify_later else []
+        if named or later:
+            replies = self._ask(later + [build_verify_question(item, section, fields) for item in named])
+            second = replies[len(later) :]
+            gone = [item for item, answer in zip(named, second, strict=False) if answer_is_no(answer)]
+            if verify_later:
+                verify_replies = replies[: len(later)]
+                gone += [item for item, answer in zip(verify, verify_replies, strict=False) if answer_is_no(answer)]
             for item, answer in zip(named, second, strict=False):
                 log_lines.append(f"second look {item.get('rule_id')}: {answer.strip()}")
-            gone = [item for item, answer in zip(named, second, strict=False) if answer_is_no(answer)]
             findings = [item for item in findings if not any(item is g for g in gone)]
         if section == "Rx":
             findings = _one_choice_alert_per_medicines(findings, fields)
@@ -1085,6 +1149,17 @@ class LocalChatProvider:
         self.last_response_text_preview = ""
         section = re.search(r'REQUIRED_JSON_SKELETON=\{"section":"([A-Za-z]+)"', prompt)
         if self.prompt_mode == "finetune":
+            if self.question_rules and getattr(self, "concurrent_questions", False):
+                # A server that answers requests side by side (vLLM): the knowledge questions do not need the fast
+                # check's answer, so they are asked while it runs, not after it.
+                from concurrent.futures import ThreadPoolExecutor
+
+                asked = self._knowledge_questions(prompt)
+                with ThreadPoolExecutor(max_workers=1) as pool:
+                    pending = pool.submit(self._ask, [question for _, question in asked]) if asked else None
+                    result = self._audit_finetune(prompt, max_tokens)
+                    answers = pending.result() if pending else []
+                return self._questions_and_review(prompt, result, early=(asked, answers))
             result = self._audit_finetune(prompt, max_tokens)
             if self.question_rules or self.verify_rules:
                 result = self._questions_and_review(prompt, result)

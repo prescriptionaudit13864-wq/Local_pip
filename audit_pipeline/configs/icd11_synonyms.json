@@ -65,6 +65,8 @@
     "headache": ["8A81", "8A80", "8A8Z"],
     "uti": ["GC08"],
     "dm": ["5A11", "5A10"],
+    "diabetes": ["5A11", "5A10"],
+    "diabetes mellitus": ["5A11", "5A10"],
     "t2dm": ["5A11"],
     "t1dm": ["5A10"],
     "htn": ["BA00"],

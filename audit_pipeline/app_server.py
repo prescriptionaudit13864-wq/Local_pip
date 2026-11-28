@@ -186,6 +186,7 @@ class AuditService:
             in_section,
             parse_keep,
             parse_problems,
+            section_entries,
             side_once,
             split_shown,
         )
@@ -256,7 +257,7 @@ class AuditService:
         with self._audit_slots:
             # Entry-by-entry answer: the JSON closes with "]}]}" (the last entry's problems, then the list).
             text = provider.review(messages, 600, prefix='{"entries": [', stop="]}]}")
-            proposed = side_once(row, section, in_section(row, section, parse_problems(text)))
+            proposed = side_once(row, section, in_section(row, section, parse_problems(text, section_entries(row, section))))
             # Only the types the reviewer judges reliably are shown; the rest are returned as "hidden".
             candidates_shown, hidden = split_shown(proposed, section)
             problems = candidates_shown

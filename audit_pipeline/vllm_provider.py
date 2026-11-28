@@ -41,6 +41,9 @@ DEFAULT_LORA_NAME = "prescribex"
 class VLLMProvider(LocalChatProvider):
     """LocalChatProvider whose model calls go to a vLLM server (see module docstring)."""
 
+    # The server answers requests side by side, so the knowledge questions run while the fast check runs.
+    concurrent_questions = True
+
     def __init__(self, *, base_url: str | None = None, model: str | None = None, lora: str | None = None) -> None:
         self.base_url = (base_url or os.getenv("VLLM_BASE_URL") or DEFAULT_VLLM_BASE_URL).strip().rstrip("/")
         self.model = (model or os.getenv("HF_MODEL") or "").strip()

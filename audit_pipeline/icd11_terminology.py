@@ -231,11 +231,23 @@ class ICD11Terminology:
             return []
         limit = max(1, min(int(limit), 25))
         code_q = q.upper()  # codes are matched on what was typed, before abbreviations are expanded
-        preferred = _TERMS.get(q.strip(" .,;"), [])
+        typed = q.strip(" .,;")
+        preferred = list(_TERMS.get(typed, []))
+        if len(typed) >= 3:
+            # While the doctor is still typing ("pyre"), terms that start with it count too ("pyrexia" -> MG26).
+            for term in sorted((t for t in _TERMS if t.startswith(typed) and t != typed), key=len):
+                preferred += [code for code in _TERMS[term] if code not in preferred]
         q = _ABBREVIATIONS.get(q, q)
         # Search the words as typed, and again with clinical spellings replaced by ICD-11's ("pyrexia" -> "fever"):
         # "Pyrexia during labour" is an official title, "Fever of other or unknown origin" is what "pyrexia" means.
-        variants = list(dict.fromkeys([q, " ".join(_WORDS.get(word, word) for word in q.split())]))
+        # A half-typed last word is completed first ("pyre" -> "pyrexia" -> "fever").
+        words = q.split()
+        if words and words[-1] not in _WORDS and len(words[-1]) >= 3:
+            completed = next((w for w in sorted(_WORDS, key=len) if w.startswith(words[-1])), None)
+            if completed:
+                words = [*words[:-1], completed]
+        replaced = " ".join(_WORDS.get(word, word) for word in words)
+        variants = list(dict.fromkeys([replaced, q]) if replaced != q else [q])
         columns = "code, title, foundation_uri, linearization_uri, parent_uri, chapter_no, is_residual, is_leaf"
         with closing(sqlite3.connect(self.database)) as con, con:
             con.row_factory = sqlite3.Row
