@@ -463,6 +463,101 @@ function saveStep(payload) {
 // signed-in doctor can read or replace their own list; without the pilot sign-in the app keeps the list in the browser.
 const PATIENTS_FILE = 'patients_list.json';
 
+// Patient IDs are unique across all doctors. The server hands them out from one register, data/patient_serials.json:
+// the last number given and the owner of every number ("<doctor id>:<patient id>", or "<doctor id>:reserved" for a
+// number shown in a new-patient form that was not saved yet). A number is never given twice, even after its patient
+// is deleted. Each doctor's list is checked when it is loaded or saved: a patient whose number belongs to another
+// doctor's patient (the demo patients every doctor starts with, or two random numbers that met) gets a new number.
+// Records stay with the patient: folders are found by the app's internal patient id (.patient_id), not the number.
+const SERIALS_FILE = path.join(DATA_DIR, 'patient_serials.json');
+const FIRST_SERIAL = 100000;   // numbers start at 100001, six digits as before
+
+function doctorLists() {
+  let dirs;
+  try {
+    dirs = fs.readdirSync(DATA_DIR, { withFileTypes: true })
+      .filter(d => d.isDirectory() && d.name.startsWith('doctor_'))
+      .map(d => path.join(DATA_DIR, d.name));
+  } catch { return []; }
+  return dirs.map(dir => {
+    let id = null;
+    try { id = fs.readFileSync(path.join(dir, '.doctor_id'), 'utf8').trim(); } catch { /* not a pilot doctor */ }
+    return { dir, id, list: readJson(path.join(dir, PATIENTS_FILE), null) };
+  }).filter(x => x.id && Array.isArray(x.list?.patients));
+}
+
+function nextSerial(reg, owner) {
+  do { reg.last += 1; } while (reg.owners[String(reg.last)]);
+  reg.owners[String(reg.last)] = owner;
+  return String(reg.last);
+}
+
+// Gives every patient of this doctor a number of their own; returns the list and whether a number changed.
+function claimSerials(reg, doctorId, patients) {
+  let changed = false;
+  const out = patients.map(p => {
+    if (!p || typeof p !== 'object') return p;
+    const key = `${doctorId}:${p.id}`;
+    const serial = String(p.serial ?? '').trim();
+    const owner = serial ? reg.owners[serial] : undefined;
+    if (serial && (!owner || owner === key || owner === `${doctorId}:reserved`)) {
+      reg.owners[serial] = key;
+      return p;
+    }
+    changed = true;
+    return { ...p, serial: nextSerial(reg, key) };
+  });
+  return { patients: out, changed };
+}
+
+function loadSerials() {
+  const reg = readJson(SERIALS_FILE, null);
+  if (reg && typeof reg.last === 'number' && reg.owners) return reg;
+  // First use: register the numbers already in every doctor's list, oldest list first, so a number a doctor has
+  // already used is kept by them. Clashes are resolved when that doctor's list is next loaded.
+  const fresh = { last: FIRST_SERIAL, owners: {} };
+  const lists = doctorLists().sort((a, b) => String(a.list.savedAt || '').localeCompare(String(b.list.savedAt || '')));
+  for (const { id, list } of lists) {
+    for (const p of list.patients) {
+      const serial = String(p?.serial ?? '').trim();
+      if (serial && !fresh.owners[serial]) fresh.owners[serial] = `${id}:${p.id}`;
+    }
+  }
+  // Patients whose list is still in a doctor's browser already have record folders with their number
+  // (doctor_*/patient_*/patient.json): those numbers are taken too.
+  let doctorDirs = [];
+  try { doctorDirs = fs.readdirSync(DATA_DIR, { withFileTypes: true }).filter(d => d.isDirectory() && d.name.startsWith('doctor_')); } catch { /* no data yet */ }
+  for (const d of doctorDirs) {
+    const dir = path.join(DATA_DIR, d.name);
+    let doctorId = 'local';
+    try { doctorId = fs.readFileSync(path.join(dir, '.doctor_id'), 'utf8').trim() || doctorId; } catch { /* records kept without sign-in */ }
+    for (const p of fs.readdirSync(dir, { withFileTypes: true }).filter(x => x.isDirectory() && x.name.startsWith('patient_'))) {
+      const profile = readJson(path.join(dir, p.name, 'patient.json'), null);
+      const serial = String(profile?.details?.serial ?? profile?.serial ?? '').trim();
+      let pid = profile?.id ? String(profile.id) : '';
+      try { pid = pid || fs.readFileSync(path.join(dir, p.name, '.patient_id'), 'utf8').trim(); } catch { /* older folder */ }
+      if (serial && !fresh.owners[serial]) fresh.owners[serial] = `${doctorId}:${pid || p.name}`;
+    }
+  }
+  writeJson(SERIALS_FILE, fresh);
+  return fresh;
+}
+
+function serialHandler(req, res) {
+  res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Cache-Control', 'no-store');
+  const doctor = req.pilotDoctor;
+  if (!doctor || req.method !== 'POST') {
+    res.statusCode = doctor ? 405 : 404;
+    return res.end(JSON.stringify({ success: false, error: doctor ? 'Use POST' : 'Patient IDs are given out only in the doctor pilot.' }));
+  }
+  const reg = loadSerials();
+  const serial = nextSerial(reg, `${doctor.id}:reserved`);
+  writeJson(SERIALS_FILE, reg);
+  res.statusCode = 200;
+  res.end(JSON.stringify({ success: true, serial }));
+}
+
 function patientsHandler(req, res) {
   const reply = (status, payload) => {
     res.statusCode = status;
@@ -475,7 +570,15 @@ function patientsHandler(req, res) {
   const file = path.join(doctorDir(doctor), PATIENTS_FILE);
   if (req.method === 'GET') {
     const stored = readJson(file, null);
-    return reply(200, { success: true, patients: Array.isArray(stored?.patients) ? stored.patients : null });
+    if (!Array.isArray(stored?.patients)) return reply(200, { success: true, patients: null });
+    const reg = loadSerials();
+    const { patients, changed } = claimSerials(reg, doctor.id, stored.patients);
+    if (changed) {
+      fs.copyFileSync(file, path.join(path.dirname(file), 'patients_list.prev.json'));
+      writeJson(file, { ...stored, savedAt: new Date().toISOString(), patients });
+    }
+    writeJson(SERIALS_FILE, reg);
+    return reply(200, { success: true, patients });
   }
   if (req.method !== 'PUT') return reply(405, { success: false, error: 'Use GET or PUT' });
   const chunks = [];
@@ -489,11 +592,15 @@ function patientsHandler(req, res) {
   req.on('end', () => {
     if (aborted) return;
     try {
-      const { patients } = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-      if (!Array.isArray(patients)) throw new Error('patients must be a list');
+      const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      if (!Array.isArray(body.patients)) throw new Error('patients must be a list');
+      const reg = loadSerials();
+      const { patients, changed } = claimSerials(reg, doctor.id, body.patients);
       if (fs.existsSync(file)) fs.copyFileSync(file, path.join(path.dirname(file), 'patients_list.prev.json'));
       writeJson(file, { savedAt: new Date().toISOString(), doctor: doctor.name, count: patients.length, patients });
-      reply(200, { success: true, count: patients.length });
+      writeJson(SERIALS_FILE, reg);
+      // The list comes back only when a Patient ID was changed, so the app shows the number the server gave.
+      reply(200, { success: true, count: patients.length, ...(changed ? { patients } : {}) });
     } catch (err) {
       reply(400, { success: false, error: err.message });
     }
@@ -503,6 +610,7 @@ function patientsHandler(req, res) {
 function handler(req, res, next) {
   const url = (req.url || '').split('?')[0];
   if (url === '/api/patients') return patientsHandler(req, res);
+  if (url === '/api/patient-serial') return serialHandler(req, res);
   if (url !== '/api/prescription-step') return next();
 
   const reply = (status, payload) => {

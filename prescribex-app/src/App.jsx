@@ -256,11 +256,31 @@ const saveAccountPatients = async (patients) => {
   const res = await fetch('/api/patients', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ patients }) });
   const json = await res.json().catch(() => ({}));
   if (!res.ok || !json.success) throw new Error(json.error || `HTTP ${res.status}`);
+  return Array.isArray(json.patients) ? json.patients : null;   // the list, when the server changed a Patient ID
+};
+
+// Takes the Patient IDs the server gave (by patient), keeping everything else as it is in the app.
+const withServerSerials = (list, fromServer) => {
+  const serials = new Map(fromServer.map(p => [String(p.id), p.serial]));
+  return list.map(p => (serials.has(String(p.id)) && serials.get(String(p.id)) !== p.serial ? { ...p, serial: serials.get(String(p.id)) } : p));
 };
 
 // ==========================================
 // HELPERS
 // ==========================================
+// Pilot: Patient IDs are unique across all doctors, so the server gives them out (/api/patient-serial). Without the
+// pilot sign-in (one doctor, one browser) the app makes one itself.
+const requestPatientSerial = async () => {
+  if (DOCTOR_PROFILE.pilot) {
+    try {
+      const res = await fetch('/api/patient-serial', { method: 'POST' });
+      const json = await res.json();
+      if (res.ok && json.success && json.serial) return String(json.serial);
+    } catch { /* server unreachable: the number below is replaced by the server when the list is saved */ }
+  }
+  return generateSerialNumber();
+};
+
 // Patient ID: 6 digits, unique among saved patients. The dash is reserved for the visit number (e.g. 555666-1).
 const generateSerialNumber = () => {
   let used = new Set();
@@ -2182,7 +2202,10 @@ const EditPatientModal = ({ isOpen, onClose, onSave, initialData }) => {
     if (isOpen) {
       setConfirmOpen(false);
       if (initialData) setFormData(sanitizePatientForModal(initialData));
-      else setFormData({ ...defaultData, serial: generateSerialNumber() });
+      else {
+        setFormData({ ...defaultData, serial: '' });
+        void requestPatientSerial().then(serial => setFormData(prev => (prev.serial ? prev : { ...prev, serial })));
+      }
     }
   }, [isOpen, initialData]);
 
@@ -2255,7 +2278,7 @@ const EditPatientModal = ({ isOpen, onClose, onSave, initialData }) => {
                 <label className="block text-sm font-medium text-[#2B324B] mb-1">Serial Number</label>
                 <div className="flex border border-[#F4F6F8] rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-[#0CAAFF]/20 focus-within:border-[#0CAAFF] bg-white">
                   <input type="text" value={formData.serial} onChange={(e) => handleChange('serial', e.target.value)} className="flex-1 px-4 py-2 outline-none text-[#808493] bg-[#F4F6F8] cursor-not-allowed" readOnly />
-                  <button type="button" onClick={() => handleChange('serial', generateSerialNumber())} className="px-3 border-l border-[#F4F6F8] bg-[#F4F6F8] text-[#808493] text-sm flex items-center gap-1 hover:bg-gray-200 transition-colors">Auto <RotateCcw size={12} /></button>
+                  <button type="button" onClick={() => { void requestPatientSerial().then(serial => handleChange('serial', serial)); }} className="px-3 border-l border-[#F4F6F8] bg-[#F4F6F8] text-[#808493] text-sm flex items-center gap-1 hover:bg-gray-200 transition-colors">Auto <RotateCcw size={12} /></button>
                 </div>
               </div>
             </div>
@@ -3429,9 +3452,9 @@ export default function App() {
         // First sign-in with this version: start with the demo patients plus any patients this browser still holds
         // from before, and move them into the account (the browser copy is then cleared).
         const first = [...INITIAL_PATIENTS, ...legacyBrowserPatients().map(preparePatient)];
-        await saveAccountPatients(first);
+        const fixed = await saveAccountPatients(first);   // the demo patients get Patient IDs of this doctor's own
         try { localStorage.removeItem('patientsList'); } catch { /* storage unavailable */ }
-        setPatientsList(first);
+        setPatientsList(fixed ? withServerSerials(first, fixed) : first);
       }
       setPatientsSync('ready');
     } catch (err) {
@@ -3450,7 +3473,10 @@ export default function App() {
       if (patientsSync !== 'ready') return undefined;   // never overwrite the account with a list that did not load
       const timer = setTimeout(() => {
         saveAccountPatients(patientsList)
-          .then(() => setPatientsSaveFailed(false))
+          .then(fixed => {
+            setPatientsSaveFailed(false);
+            if (fixed) setPatientsList(prev => withServerSerials(prev, fixed));
+          })
           .catch(err => {
             console.warn('Could not save the patient list to the account', err);
             setPatientsSaveFailed(true);
