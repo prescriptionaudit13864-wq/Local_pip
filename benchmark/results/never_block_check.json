@@ -1,0 +1,106 @@
+[
+ {
+  "model": "up",
+  "check": "section check",
+  "http": 200,
+  "unavailable": false,
+  "success": true,
+  "status": "error",
+  "seconds": 0.1,
+  "summary": "The model provider could not complete this live audit. Check the pipeline note and run it ",
+  "warnings": [
+   "section CC provider failed after 2 attempt(s): ValueError: model response did not contain valid JSON"
+  ]
+ },
+ {
+  "model": "up",
+  "check": "clinical review",
+  "http": 200,
+  "unavailable": false,
+  "success": true,
+  "status": "done",
+  "seconds": 0.1,
+  "summary": "",
+  "warnings": []
+ },
+ {
+  "model": "up",
+  "check": "final check",
+  "http": 200,
+  "unavailable": false,
+  "success": true,
+  "status": "partial_failed",
+  "seconds": 1.4,
+  "summary": "",
+  "warnings": [
+   "section CC provider failed after 3 attempt(s): ValueError: model response did not contain valid JSON",
+   "section Dx provider failed after 3 attempt(s): ValueError: model response did not contain valid JSON"
+  ]
+ },
+ {
+  "model": "slow",
+  "check": "section check",
+  "http": 503,
+  "unavailable": true,
+  "success": false,
+  "status": null,
+  "seconds": 20.0,
+  "summary": "",
+  "warnings": []
+ },
+ {
+  "model": "slow",
+  "check": "clinical review",
+  "http": 503,
+  "unavailable": true,
+  "success": false,
+  "status": null,
+  "seconds": 0.0,
+  "summary": "",
+  "warnings": []
+ },
+ {
+  "model": "slow",
+  "check": "final check",
+  "http": 503,
+  "unavailable": true,
+  "success": false,
+  "status": null,
+  "seconds": 0.4,
+  "summary": "",
+  "warnings": []
+ },
+ {
+  "model": "down",
+  "check": "section check",
+  "http": 503,
+  "unavailable": true,
+  "success": false,
+  "status": null,
+  "seconds": 0.0,
+  "summary": "",
+  "warnings": []
+ },
+ {
+  "model": "down",
+  "check": "clinical review",
+  "http": 503,
+  "unavailable": true,
+  "success": false,
+  "status": null,
+  "seconds": 0.0,
+  "summary": "",
+  "warnings": []
+ },
+ {
+  "model": "down",
+  "check": "final check",
+  "http": 503,
+  "unavailable": true,
+  "success": false,
+  "status": null,
+  "seconds": 0.4,
+  "summary": "",
+  "warnings": []
+ }
+]

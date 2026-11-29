@@ -992,6 +992,9 @@ def _is_non_retryable_provider_error(error: Exception) -> bool:
         "permissiondeniederror",
         "badrequesterror",
         "notfounderror",
+        # The model server is down or did not answer in time (vllm_provider.ModelUnavailable): a retry only makes the
+        # doctor wait longer for the same "not available" (plan T03.2, never block the doctor).
+        "modelunavailable",
     }
 
 

@@ -578,52 +578,42 @@ const auditFindingLabel = (finding = {}) => {
   return raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : 'Clinical issue';
 };
 
-const runAuditRequest = async (payload) => {
-  let res;
+// Never block the doctor (plan T03.2): every model check has a time limit. Checks run in the background and saving,
+// moving on and printing never wait for them; when the model is slow or down the doctor sees a short note and a Retry,
+// and their work is already saved. Limits: worst case measured with 30 doctors at once was 17 s for a section
+// (both checks) and 39 s for the final check (docs/scalability/), so these leave room before giving up.
+const CHECK_TIME_LIMIT_MS = { section: 45000, review: 60000, final: 120000 };
+const CHECK_UNAVAILABLE = 'The check is not available right now. Your work is saved; you can keep writing.';
+const CHECK_TOO_SLOW = 'The check is taking too long. Your work is saved; you can keep writing or retry.';
+
+const callChecker = async (path, payload, limitMs) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), limitMs);
+  let res, text;
   try {
-    res = await fetch('/audit-api/audit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: controller.signal });
+    text = await res.text();
   } catch {
-    throw new Error('The checking service is not available. Try again in a minute.');
+    throw new Error(controller.signal.aborted ? CHECK_TOO_SLOW : CHECK_UNAVAILABLE);
+  } finally {
+    clearTimeout(timer);
   }
-  const text = await res.text();
   let json = null;
-  try { json = JSON.parse(text); } catch { /* proxy error page */ }
-  if (!json) throw new Error(res.status >= 500 ? 'The checking service is not available. Try again in a minute.' : `Unexpected response (HTTP ${res.status})`);
-  if (!res.ok || !json.success) throw new Error(json.error || `HTTP ${res.status}`);
+  try { json = JSON.parse(text); } catch { /* proxy error page: the audit server is down */ }
+  if (!json) throw new Error(CHECK_UNAVAILABLE);
+  // The server answers 503 with { unavailable: true } when the model server cannot be reached.
+  if (json.unavailable) throw new Error(CHECK_UNAVAILABLE);
+  if (!res.ok || !json.success) throw new Error(json.error || CHECK_UNAVAILABLE);
   return json;
 };
 
-const runLiveAuditRequest = async (payload) => {
-  let res;
-  try {
-    res = await fetch('/audit-api/audit/section', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-  } catch {
-    throw new Error('The checking service is not available. Try again in a minute.');
-  }
-  const text = await res.text();
-  let json = null;
-  try { json = JSON.parse(text); } catch { /* proxy error page */ }
-  if (!json) throw new Error(res.status >= 500 ? 'The checking service is not available. Try again in a minute.' : `Unexpected response (HTTP ${res.status})`);
-  if (!res.ok || !json.success) throw new Error(json.error || `HTTP ${res.status}`);
-  return json;
-};
+const runAuditRequest = (payload) => callChecker('/audit-api/audit', payload, CHECK_TIME_LIMIT_MS.final);
+
+const runLiveAuditRequest = (payload) => callChecker('/audit-api/audit/section', payload, CHECK_TIME_LIMIT_MS.section);
 
 // Second layer: the clinical reviewer (audit_pipeline/clinical_reviewer.py) reads the prescription written so far and
 // reviews the section just saved, after the fast check. It is slower (a few seconds) and runs in the background.
-const runReviewRequest = async (payload) => {
-  let res;
-  try {
-    res = await fetch('/audit-api/audit/review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-  } catch {
-    throw new Error('The checking service is not available. Try again in a minute.');
-  }
-  const text = await res.text();
-  let json = null;
-  try { json = JSON.parse(text); } catch { /* proxy error page */ }
-  if (!json) throw new Error(`Unexpected response (HTTP ${res.status})`);
-  if (!res.ok || !json.success) throw new Error(json.error || `HTTP ${res.status}`);
-  return json;
-};
+const runReviewRequest = (payload) => callChecker('/audit-api/audit/review', payload, CHECK_TIME_LIMIT_MS.review);
 
 const searchIcd11 = async (query, signal) => {
   const res = await fetch(`/audit-api/icd11/search?q=${encodeURIComponent(query)}&limit=12`, { signal });
@@ -3747,7 +3737,7 @@ export default function App() {
     liveAuditRevisions.current[sectionKey] = revision;
     setLiveAudits(prev => ({
       ...prev,
-      [sectionKey]: { status: 'checking', summary: 'Checking the available prescription evidence…', findings: [], revision },
+      [sectionKey]: { status: 'checking', summary: 'Checking…', findings: [], revision },
     }));
     try {
       const payload = {

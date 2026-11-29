@@ -26,11 +26,17 @@ from __future__ import annotations
 import json
 import logging
 import os
+import time
 import urllib.error
 import urllib.request
 from typing import Any
 
 from .provider import _KNOWLEDGE_SYSTEM, LocalChatProvider
+
+
+class ModelUnavailable(RuntimeError):
+    """The model server cannot be reached or did not answer in time: the audit server answers 503 "unavailable" so
+    the app shows a short note and the doctor carries on (plan T03.2)."""
 
 log = logging.getLogger(__name__)
 
@@ -51,7 +57,12 @@ class VLLMProvider(LocalChatProvider):
             raise RuntimeError("AUDIT_PROVIDER=vllm needs HF_MODEL = the base model vLLM serves")
         self.lora = (lora or os.getenv("VLLM_LORA_NAME") or DEFAULT_LORA_NAME).strip()
         self.api_key = (os.getenv("VLLM_API_KEY") or "").strip()
-        self.timeout = float(os.getenv("VLLM_TIMEOUT") or 120)
+        # Never block the doctor (plan T03.2): one model call waits at most this long (the app also gives up on a whole
+        # check after 45-120 s), and once the server is unreachable every call fails at once for VLLM_DOWN_SECONDS
+        # instead of each check waiting for the network to time out.
+        self.timeout = float(os.getenv("VLLM_TIMEOUT") or 60)
+        self.down_seconds = float(os.getenv("VLLM_DOWN_SECONDS") or 15)
+        self._down_until = 0.0
         self.last_output_character_count = 0
         self.last_response_text_preview = ""
         # client stays None: the parent then takes its batched in-process code paths, which here end in
@@ -77,14 +88,20 @@ class VLLMProvider(LocalChatProvider):
         data = None if body is None else json.dumps(body).encode("utf-8")
         method = "GET" if body is None else "POST"
         req = urllib.request.Request(self.base_url + path, data=data, headers=headers, method=method)
+        if time.monotonic() < self._down_until:
+            raise ModelUnavailable(f"vLLM server not reachable at {self.base_url} (still down)")
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as response:
                 return json.loads(response.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", "replace")[:300]
             raise RuntimeError(f"vLLM server error {exc.code} on {path}: {detail}") from None
-        except (urllib.error.URLError, TimeoutError) as exc:
-            raise RuntimeError(f"vLLM server not reachable at {self.base_url} ({type(exc).__name__})") from None
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+            # Refused, reset or no answer within VLLM_TIMEOUT (60 s; the slowest whole section measured with 30
+            # doctors at once was 22 s): the server is down or stuck, so later calls fail at once for a while instead
+            # of every check waiting the full time again.
+            self._down_until = time.monotonic() + self.down_seconds
+            raise ModelUnavailable(f"vLLM server not reachable at {self.base_url} ({type(exc).__name__})") from None
 
     def _check_server(self) -> None:
         served = {str(m.get("id", "")) for m in self._request("/models").get("data", [])}
@@ -177,4 +194,4 @@ class VLLMProvider(LocalChatProvider):
         return self._audit_locked(system=system, prompt=prompt, max_tokens=max_tokens)
 
 
-__all__ = ["VLLMProvider"]
+__all__ = ["ModelUnavailable", "VLLMProvider"]

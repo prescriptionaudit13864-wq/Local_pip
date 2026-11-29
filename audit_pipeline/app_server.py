@@ -453,10 +453,19 @@ def _make_handler(service: AuditService):
                     if path.endswith("/review")
                     else service.audit(payload)
                 )
+                if _result_unavailable(result):
+                    # The pipeline caught the model failure and returned an error result: same short answer as above.
+                    log.warning("[audit unavailable] %s: model server down or too slow", path)
+                    return self._send(503, {"success": False, "unavailable": True, "error": "model unavailable"})
                 self._send(200, result)
             except PayloadError as exc:
                 self._send(400, {"success": False, "error": str(exc)})
             except Exception as exc:  # noqa: BLE001 - never leak a traceback to the browser
+                if _model_unavailable(exc):
+                    # Plan T03.2: the model server is down or too slow. 503 + unavailable lets the app show a short
+                    # note while the doctor carries on; never an empty "no concern" result.
+                    log.warning("[audit unavailable] %s", exc)
+                    return self._send(503, {"success": False, "unavailable": True, "error": "model unavailable"})
                 log.exception("[audit failed] %s: %s", type(exc).__name__, exc)
                 self._send(500, {"success": False, "error": f"{type(exc).__name__}: {exc}"})
 
@@ -464,6 +473,36 @@ def _make_handler(service: AuditService):
             log.debug("[bridge] " + fmt, *args)
 
     return Handler
+
+
+def _model_unavailable(exc: BaseException) -> bool:
+    """The model server could not be reached or timed out, anywhere in the exception chain."""
+    seen = set()
+    while exc is not None and id(exc) not in seen:
+        seen.add(id(exc))
+        if type(exc).__name__ == "ModelUnavailable" or "not reachable" in str(exc):
+            return True
+        exc = exc.__cause__ or exc.__context__
+    return False
+
+
+def _result_unavailable(result: Any) -> bool:
+    """A section check or final check whose model calls failed because the model server was unavailable. The pipeline
+    turns those failures into warnings ("section CC provider failed ...: ModelUnavailable: ..."); answering that as a
+    normal result showed the doctor a technical note. A result with any finding is still returned as it is."""
+    if not isinstance(result, Mapping):
+        return False
+    live = result.get("live_audit") if isinstance(result.get("live_audit"), Mapping) else None
+    report = result.get("report") if isinstance(result.get("report"), Mapping) else {}
+    if live is not None:
+        failed, warnings, found = live.get("status") == "error", live.get("warnings") or [], live.get("findings")
+    else:
+        meta = report.get("metadata") if isinstance(report.get("metadata"), Mapping) else {}
+        grouped = report.get("errors_by_section") if isinstance(report.get("errors_by_section"), Mapping) else {}
+        failed = report.get("status") == "partial_failed"
+        warnings, found = meta.get("warnings") or [], any(grouped.values())
+    text = " ".join(str(w) for w in warnings)
+    return failed and not found and ("ModelUnavailable" in text or "not reachable" in text)
 
 
 class _Server(ThreadingHTTPServer):
