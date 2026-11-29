@@ -2314,6 +2314,35 @@ const TermList = ({ rows }) => (
   <ul className="space-y-0.5 text-sm">{rows.map(r => <li key={r.id}><span className="font-semibold">{r.term}:</span> {displayTermValue(r)}</li>)}</ul>
 );
 
+// Prints the prescription on its own page. Printing the whole app and hiding everything but the prescription gave a
+// blank sheet: the prescription sits in a scrolling pop-up inside a full-height app, and "Save & Print" closed the
+// pop-up before the print started (pilot, Nov 2026). The prescription's HTML is copied, with the app's stylesheets,
+// into a hidden frame that is printed and then removed, so closing the pop-up straight after is fine.
+const printPrescription = () => {
+  const area = document.getElementById('print-area');
+  if (!area) return;
+  const styles = [...document.querySelectorAll('link[rel="stylesheet"], style')].map(node => node.outerHTML).join('\n');
+  const frame = document.createElement('iframe');
+  frame.setAttribute('aria-hidden', 'true');
+  Object.assign(frame.style, { position: 'fixed', right: '0', bottom: '0', width: '0', height: '0', border: '0' });
+  frame.onload = () => {
+    const win = frame.contentWindow;
+    const cleanup = () => setTimeout(() => frame.remove(), 1000);
+    win.addEventListener('afterprint', cleanup);
+    // Fonts load after the stylesheets; print once they are ready so the text is not blank or in a fallback font.
+    (win.document.fonts?.ready || Promise.resolve()).then(() => { win.focus(); win.print(); });
+  };
+  frame.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><title>Prescription</title>${styles}
+<style>
+  html, body { margin: 0; background: #fff; height: auto; overflow: visible; }
+  @page { margin: 1cm; }
+  .print-prescription { position: static !important; visibility: visible !important; box-shadow: none !important;
+    border: none !important; max-width: none !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; }
+  .print-prescription * { visibility: visible !important; }
+</style></head><body>${area.outerHTML}</body></html>`;
+  document.body.appendChild(frame);
+};
+
 const PrescriptionPreviewModal = ({ isOpen, onClose, onSave, patient, clinical, visitDate, chiefComplaints, pastHistory, diagnosis, investigations, rxList, adviceList, followUps, mode = 'new' }) => {
   if (!isOpen) return null;
   const c = clinical || patient || {};
@@ -2446,7 +2475,7 @@ const PrescriptionPreviewModal = ({ isOpen, onClose, onSave, patient, clinical, 
           {mode === 'new' && (
             <button type="button" onClick={() => { onSave(); }} className="px-6 py-2.5 bg-[#0CAAFF] text-white rounded-full font-medium hover:bg-[#4264D0] transition-colors flex items-center gap-2"><Save size={16} /> Save & Print</button>
           )}
-          <button type="button" onClick={() => window.print()} className="px-6 py-2.5 bg-[#4264D0] text-white rounded-full font-medium hover:bg-[#3251B5] transition-colors flex items-center gap-2"><Printer size={16} /> Print</button>
+          <button type="button" onClick={printPrescription} className="px-6 py-2.5 bg-[#4264D0] text-white rounded-full font-medium hover:bg-[#3251B5] transition-colors flex items-center gap-2"><Printer size={16} /> Print</button>
         </div>
       </div>
     </div>
@@ -3804,7 +3833,7 @@ export default function App() {
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
 
-    setTimeout(() => window.print(), 500);
+    printPrescription(); // copies the prescription now, so closing the pop-up below does not blank the page
     setIsPreviewModalOpen(false);
   };
 
