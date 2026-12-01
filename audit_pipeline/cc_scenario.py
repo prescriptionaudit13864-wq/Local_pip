@@ -393,6 +393,19 @@ def _finding(rule: str, entry: str, why: str, level: str = "moderate") -> dict[s
     }
 
 
+def _typo_problems(data: Mapping[str, Any], screening_values: list[str]) -> list[tuple[str, str, str, str | None]]:
+    """A8: a screening value no patient can have, raised only when the model calls it a typing error."""
+    out = []
+    for item in data.get("values") or []:
+        if not isinstance(item, Mapping):
+            continue
+        vid = str(item.get("id", ""))
+        index = int(vid[1:]) - 1 if re.fullmatch(r"V\d+", vid) else -1
+        if 0 <= index < len(screening_values) and str(item.get("typo", "")).strip().casefold() == "yes":
+            out.append(("typo", "CC.hs", screening_values[index], None))
+    return out
+
+
 def parse_answer(
     text: str, entries: list[str], readings: list[str] = (), screening_values: list[str] = ()
 ) -> list[dict[str, Any]] | None:
@@ -453,14 +466,7 @@ def parse_answer(
         if 0 <= index < len(readings) and str(item.get("described_by", "")).strip() not in clear_ids:
             hs_missed.append(readings[index])
     problems += [("hs", "CC.hs", reading, None) for reading in hs_missed]
-    # A8: a screening value no patient can have, raised only when the model calls it a typing error.
-    for item in data.get("values") or []:
-        if not isinstance(item, Mapping):
-            continue
-        vid = str(item.get("id", ""))
-        index = int(vid[1:]) - 1 if re.fullmatch(r"V\d+", vid) else -1
-        if 0 <= index < len(screening_values) and str(item.get("typo", "")).strip().casefold() == "yes":
-            problems.append(("typo", "CC.hs", screening_values[index], None))
+    problems += _typo_problems(data, screening_values)
     # "Other" must be something not reported above. On an entry that already has an alert, on a non-medical entry, or
     # next to an unexplained reading (the model restated "very low SpO2 but only a cough") it repeated an alert.
     for item in data.get("other") or []:
@@ -506,7 +512,7 @@ def audit_complaints(provider: Any, row: Mapping[str, Any]) -> dict[str, Any] | 
     """Runs the check; None when the model gave no usable answer twice (the caller falls back to the old check)."""
     entries = complaint_entries(row)
     if not entries:
-        return {"findings": [], "patient_note": patient_note(row)}
+        return audit_screening_values(provider, row)
     messages = build_messages(row)
     readings = abnormal_findings(row)
     values = impossible_readings(row)
@@ -519,4 +525,32 @@ def audit_complaints(provider: Any, row: Mapping[str, Any]) -> dict[str, Any] | 
     return None
 
 
-__all__ = ["audit_complaints", "build_messages", "complaint_entries", "parse_answer", "patient_note"]
+_SCREENING_TASK = """PATIENT NOTE (written from the record):
+{note}
+
+The screening values below are outside the range a living patient can have: {values}.
+For each value: is it a typing error the doctor should correct ("typo": "yes"), or could it be a real reading of this
+patient ("typo": "no")? 999 F for a temperature or 1200/80 for a blood pressure is a typing error.
+Answer with JSON only, in this form:
+{{"values": [{{"id": "V1", "typo": "yes|no"}}, ... one for each value], "end": true}}"""
+
+
+def audit_screening_values(provider: Any, row: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Screening written, no complaints yet (the app asks as soon as a prescription is opened): only A8, so a
+    mistyped 999 F is shown before the doctor writes the complaints. No model call when no value is impossible."""
+    values = impossible_readings(row)
+    if not values:
+        return {"findings": [], "patient_note": patient_note(row)}
+    task = _SCREENING_TASK.format(
+        note=patient_note(row), values="; ".join(f"[V{i}] {v}" for i, v in enumerate(values, 1))
+    )
+    messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": task}]
+    for _attempt in range(2):
+        text = provider.review(messages, 60 + 25 * len(values), prefix='{"values": [', stop=_STOP)
+        data = _first_json(text)
+        if isinstance(data, Mapping) and isinstance(data.get("values"), list):
+            return {"findings": _merge(_typo_problems(data, values)), "patient_note": patient_note(row), "raw": text}
+    return None
+
+
+__all__ = ["audit_complaints", "audit_screening_values", "build_messages", "complaint_entries", "parse_answer", "patient_note"]

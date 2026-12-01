@@ -630,6 +630,27 @@ const callChecker = async (path, payload, limitMs) => {
 const runAuditRequest = (payload) => callChecker('/audit-api/audit', payload, CHECK_TIME_LIMIT_MS.final);
 
 const runLiveAuditRequest = (payload) => callChecker('/audit-api/audit/section', payload, CHECK_TIME_LIMIT_MS.section);
+// Screening values before they are saved (they cannot be edited after): the server asks the model whether a value
+// no patient can have (999 F) is a typing error. Returns the alert texts; [] when none or the check is not reachable.
+const checkScreeningRequest = async (patient, data) => {
+  if (!(data.healthScreening || []).some(row => String(row?.value ?? '').trim())) return [];
+  try {
+    const result = await runLiveAuditRequest({
+      section: 'chiefComplaints',
+      revision: 0,
+      patient: { id: patient.id, name: patient.name, serial: patient.serial, dob: patient.dob, ageValue: patient.ageValue, ageUnit: patient.ageUnit, gender: patient.gender },
+      visit: {
+        id: 0, chiefComplaints: [], healthScreening: data.healthScreening, ancPncNotes: data.ancPncNotes,
+        investigationResults: data.investigationResults, heightFeet: data.heightFeet, heightInch: data.heightInch,
+        weight: data.weight, bmi: data.bmi, bsa: data.bsa,
+      },
+      history: [],
+    });
+    return (result.live_audit?.findings || []).map(f => f.why).filter(Boolean);
+  } catch {
+    return [];
+  }
+};
 
 // Second layer: the clinical reviewer (audit_pipeline/clinical_reviewer.py) reads the prescription written so far and
 // reviews the section just saved, after the fast check. It is slower (a few seconds) and runs in the background.
@@ -997,7 +1018,7 @@ const DeleteConfirmationModal = ({ isOpen, onClose, onConfirm, patientName }) =>
 // ==========================================
 // RECHECK-BEFORE-SUBMIT CONFIRMATION
 // ==========================================
-const RecheckConfirmModal = ({ isOpen, title, message, confirmLabel, onBack, onConfirm }) => {
+const RecheckConfirmModal = ({ isOpen, title, message, confirmLabel, onBack, onConfirm, alerts }) => {
   if (!isOpen) return null;
   return (
     <div className="fixed inset-0 bg-[#2B324B]/50 backdrop-blur-sm flex items-end sm:items-center justify-center z-[100] p-0 sm:p-4">
@@ -1007,6 +1028,12 @@ const RecheckConfirmModal = ({ isOpen, title, message, confirmLabel, onBack, onC
         </div>
         <h3 className="text-xl font-bold text-[#2B324B] mb-2">{title}</h3>
         <p className="text-sm text-[#808493] mb-6">{message}</p>
+        {alerts === null && <p className="-mt-4 mb-6 text-xs text-[#808493]">Checking the values…</p>}
+        {alerts?.length > 0 && (
+          <div className="-mt-2 mb-6 space-y-2 text-left">
+            {alerts.map(text => <p key={text} className="rounded-xl bg-[#F5A524]/10 px-3 py-2 text-sm font-medium text-[#9A6A00]">{text}</p>)}
+          </div>
+        )}
         <div className="flex gap-3">
           <button type="button" onClick={onBack} className="flex-1 py-3 bg-[#F4F6F8] text-[#2B324B] rounded-full font-medium hover:bg-[#e2e8f0] transition-colors">Go back and recheck</button>
           <button type="button" onClick={onConfirm} className="flex-1 py-3 bg-[#0CAAFF] text-white rounded-full font-medium hover:bg-[#4264D0] transition-colors">{confirmLabel}</button>
@@ -2032,6 +2059,7 @@ const AddPrescriptionModal = ({ isOpen, onClose, onSave, patient }) => {
   });
   const [formData, setFormData] = useState(buildDefaults());
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [screeningAlerts, setScreeningAlerts] = useState([]);
 
   useEffect(() => {
     if (isOpen) { setFormData(buildDefaults()); setConfirmOpen(false); }
@@ -2173,7 +2201,11 @@ const AddPrescriptionModal = ({ isOpen, onClose, onSave, patient }) => {
         </div>
 
         <div className="p-6 border-t border-[#F4F6F8] bg-white">
-          <button type="button" disabled={!canContinueClinical} onClick={() => setConfirmOpen(true)} className={`w-full py-3 rounded-full font-semibold flex items-center justify-center gap-2 transition-colors ${canContinueClinical ? 'bg-[#0CAAFF] hover:bg-[#4264D0] text-white shadow-md shadow-[#0CAAFF]/20' : 'bg-[#E7EAF0] text-[#9095A3] cursor-not-allowed'}`}>
+          <button type="button" disabled={!canContinueClinical} onClick={() => {
+            setConfirmOpen(true);
+            setScreeningAlerts(null);
+            checkScreeningRequest(patient, formData).then(setScreeningAlerts);
+          }} className={`w-full py-3 rounded-full font-semibold flex items-center justify-center gap-2 transition-colors ${canContinueClinical ? 'bg-[#0CAAFF] hover:bg-[#4264D0] text-white shadow-md shadow-[#0CAAFF]/20' : 'bg-[#E7EAF0] text-[#9095A3] cursor-not-allowed'}`}>
             <Plus size={20} /> Continue to Prescription
           </button>
         </div>
@@ -2183,6 +2215,7 @@ const AddPrescriptionModal = ({ isOpen, onClose, onSave, patient }) => {
         title="Check the screening data"
         message="Screening data can't be edited after saving."
         confirmLabel="Confirm & continue"
+        alerts={screeningAlerts}
         onBack={() => setConfirmOpen(false)}
         onConfirm={() => { setConfirmOpen(false); onSave(formData); onClose(); }}
       />
