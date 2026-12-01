@@ -38,8 +38,9 @@ C1  "term": judge the name exactly as written, not the test it may have been mea
     and term.
 C2  "suits_patient": can this test apply to this patient's sex and age? "no" only when it cannot (a test of an
     organ the patient does not have).
-    "side": for a test of a body part people have more than one of, which one must be clear, from the test itself
-    or from the note: "written", "missing", or "not_needed" for anything else.
+    "side": for a test of a body part people have more than one of, which one (left, right, both) must be written in
+    the test or in the note; naming the body part is not its side. "written", "missing", or "not_needed" for
+    anything else.
 {repeat_task}C4  "justified": does something in the case so far (a complaint, finding, history, result or diagnosis) give a
     reason for this test? Clinic standard: not justified only to confirm a finding recorded as normal or absent, or
     only to be thorough; monitoring a known disease and testing for what the complaints suggest are justified.
@@ -124,9 +125,13 @@ def parse_answer(text: str, entries: list[str], with_prior: bool) -> list[dict[s
         if term == "invalid":
             problems.append(("term", entry, None))
             continue
+        # An answer left out raises nothing (the model skips the rest once a test cannot apply to the patient); an
+        # answer outside the fixed words makes the whole answer unusable.
         v = {k: str(item.get(k, "")).strip().casefold() for k in choices}
-        if any(value not in choices[k] for k, value in v.items()):
+        if any(value and value not in choices[k] for k, value in v.items()):
             return None
+        if not v["suits_patient"]:
+            return None  # the first judgement of a valid test is required
         reason = str(item.get("reason") or "").strip()
         if v["side"] == "missing" and v["suits_patient"] == "yes":
             problems.append(("side", entry, None))
