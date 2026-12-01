@@ -148,8 +148,53 @@ class AuditService:
         )
         return result
 
+    def _complaints_as_case(self, payload: Mapping[str, Any]) -> dict[str, Any] | None:
+        """Chief complaints in one model call against a patient note (audit_pipeline/cc_scenario.py). None when it
+        is switched off (CC_CHECK=model) or the model gave no usable answer: the two-layer check then runs."""
+        if os.getenv("CC_CHECK", "case").strip().casefold() in {"model", "old", "0", "off"}:
+            return None
+        from .cc_scenario import audit_complaints
+
+        started = perf_counter()
+        item = normalize_payload(payload)
+        row = visit_to_row(item["patient"], scope_live_record("chiefComplaints", item["record"]), item["visit_dt"])
+        with self._lock:
+            self._ready()
+        try:
+            with self._audit_slots:
+                result = audit_complaints(self._provider, row)
+        except Exception as exc:  # noqa: BLE001 - the two-layer check is the fallback
+            log.warning("[cc-case] falling back to the two-layer check: %s: %s", type(exc).__name__, exc)
+            return None
+        if result is None:
+            log.warning("[cc-case] no usable answer twice; falling back to the two-layer check")
+            return None
+        report = {
+            "status": "needs_review" if result["findings"] else "ok",
+            "errors_by_section": {"CC": result["findings"]},
+            "metadata": {"warnings": []},
+        }
+        live = summarize_live_report("chiefComplaints", report, revision=payload.get("revision"))
+        live.update(
+            patient_note=result["patient_note"],
+            check="case",  # one layer: the review step skips this section
+            duration_ms=round((perf_counter() - started) * 1000, 3),
+        )
+        return {
+            "success": True,
+            "patient_id": row["Patient_ID"],
+            "visit_id": item["visit_id"],
+            "prior_visits_used": 0,
+            "pipeline_input": row,
+            "live_audit": live,
+        }
+
     def audit_section(self, payload: Mapping[str, Any]) -> dict[str, Any]:
         section = str(payload.get("section", "") or "").strip()
+        if section == "chiefComplaints":
+            case = self._complaints_as_case(payload)
+            if case is not None:
+                return case
         try:
             domains = audit_domains_for(section)
         except ValueError as exc:
@@ -166,6 +211,10 @@ class AuditService:
             revision=payload.get("revision"),
         )
         live_audit["duration_ms"] = result["duration_ms"]
+        # The patient note follows the record: rebuilt from what is written so far on every section check.
+        from .cc_scenario import patient_note
+
+        live_audit["patient_note"] = patient_note(result["pipeline_input"])
         return {
             "success": True,
             "patient_id": result["patient_id"],
@@ -195,6 +244,11 @@ class AuditService:
         # AUDIT_REVIEWER=0 in .env switches layer 2 off (the app then shows only the fast check).
         if os.getenv("AUDIT_REVIEWER", "1").strip().lower() in {"0", "off", "false", "no"}:
             return {"review": {"status": "off", "problems": [], "hidden": []}}
+        # Chief complaints are checked in one call as a case (cc_scenario.py): no second layer for them.
+        if str(payload.get("section", "")).strip() == "chiefComplaints" and os.getenv(
+            "CC_CHECK", "case"
+        ).strip().casefold() not in {"model", "old", "0", "off"}:
+            return {"success": True, "review": {"status": "done", "problems": [], "hidden": []}}
         started = perf_counter()
         section = str(payload.get("section", "") or "").strip()
         try:
