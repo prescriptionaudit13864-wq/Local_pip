@@ -20,7 +20,14 @@ Design (team request, Dec 2026; first version by another session as scenario_aud
 - The model writes its reasoning first and its decisions as fixed words; code turns the decisions into alerts with the
   rule ids the rest of the system uses (alert records, doctor feedback, tests):
     A1 -> CC.1, A2 -> CC.demo (impossible for the patient) or CC.hs (finding not reflected), A3 -> CC.3 (missing) or
-    CC.time (impossible), A4 -> CC.2, A5 -> CC.4, A6 -> CC.other.
+    CC.time (written but not believable, e.g. fever for 5 months), A4 -> CC.2, A5 -> CC.4, A6 -> CC.other.
+- Problems of one kind are merged into one alert naming every entry ("Duration is not written for 'Fever',
+  'Earpain'."); all non-medical entries share one wording. Case and "other" problems about an entry already flagged
+  as non-medical are dropped (they restated that alert).
+- "Is the written duration believable?" is its own yes/no question (asked inside the duration check, "fever for 5
+  months" was passed as written). The model writes a sentence only for an unbelievable duration and just the id for
+  a non-medical entry: less output, faster answers. An unbelievable duration on a complaint that is impossible for
+  the patient is dropped (one alert for "pregnancy for two days" in a man).
 """
 
 from __future__ import annotations
@@ -218,13 +225,17 @@ CHIEF COMPLAINTS, read together as one case (ids in brackets):
 
 Check the chief complaints. First, for EACH complaint id in order:
 A1  Is it a clear, understandable clinical complaint? Patient wording, Bangla and common abbreviations are fine.
-    If it is not ("unclear"), set duration, severity, site and side to "skip" for it and go on to the next complaint.
-A3  Duration. "not_needed" for visits that are not a symptom (follow up, report collection, came for a test,
-    pregnancy registration without symptoms). Otherwise "written" if a duration or onset is given INSIDE THIS
-    COMPLAINT'S OWN ENTRY (one duration for several symptoms in the same entry counts; a duration in another [id]
-    entry never does), "missing" if not, and "impossible" if the written
-    duration cannot be true for this patient (longer than the patient's age, a pregnancy longer than 10 months,
-    weight loss over one day).
+    Names, numbers and other non-medical words are "unclear". A real medical complaint that cannot happen in this
+    patient (pregnancy in a man, erectile dysfunction in a woman) is "clear" here; A2 reports it. For an unclear
+    complaint write only its id and term, and go on to the next complaint.
+A3  Duration. "duration": "written" if a duration or onset is given INSIDE THIS COMPLAINT'S OWN ENTRY (one duration
+    for several symptoms in the same entry counts; a duration in another [id] entry never does), "missing" if not,
+    and "not_needed" only for visits that are not a symptom (follow up, report collection, came for a test, pregnancy
+    registration without symptoms).    "believable": is the written duration believable for this complaint? "no" when it is longer than the patient's
+    age, a pregnancy longer than 10 months, weight loss over one day, or a short-lived symptom lasting far longer
+    than it does: fever, cold, sore throat, vomiting or loose motion for months or years (days or weeks was most
+    likely meant). Long-standing complaints (joint, back or abdominal pain, itching, weight loss, cough) are
+    believable for months. "n/a" when no duration is written.
 A4  Severity. NEEDED for symptoms whose severity decides how urgent care is: chest pain, breathlessness or shortness
     of breath, sudden or severe headache, severe abdominal pain, bleeding. For these the answer is "missing" unless
     the entry says how bad it is (mild, moderate, severe, a 0-10 score, or what the patient cannot do because of it).
@@ -249,8 +260,9 @@ A2  "impossible_for_patient": a complaint that cannot happen in this patient (se
     nothing fits.
 A6  Any other specific problem with the complaints that would change care. Usually none.
 
-Write a short reason first, then the decisions. Answer with JSON only, in this form:
-{{"complaints": [{{"id": "CC1", "reason": "one short sentence", "term": "clear|unclear", "duration": "written|missing|not_needed|impossible|skip", "severity": "written|missing|not_needed|skip", "site": "written|missing|not_needed|skip", "side": "written|missing|not_needed|skip"}}, ... one for each of the {count} complaints],
+Write "problem" (one short sentence) only when "believable" is "no", otherwise leave it "".
+Answer with JSON only, in this form:
+{{"complaints": [{{"id": "CC1", "term": "clear|unclear", "duration": "written|missing|not_needed", "believable": "yes|no|n/a", "severity": "written|missing|not_needed", "site": "written|missing|not_needed", "side": "written|missing|not_needed", "problem": ""}}, {{"id": "CC2", "term": "unclear"}}, ... one for each of the {count} complaints],
  "case": [{{"ids": ["CC2"], "kind": "impossible_for_patient|finding_not_reflected", "reason": "one short sentence"}}],
  "other": [{{"ids": ["CC1"], "reason": "one short sentence"}}],
  "end": true}}"""
@@ -258,11 +270,11 @@ Write a short reason first, then the decisions. Answer with JSON only, in this f
 _PREFIX = '{"complaints": ['
 _STOP = '"end": true}'
 _CHOICES = {
-    "term": {"clear", "unclear"},
-    "duration": {"written", "missing", "not_needed", "impossible", "skip"},
-    "severity": {"written", "missing", "not_needed", "skip"},
-    "site": {"written", "missing", "not_needed", "skip"},
-    "side": {"written", "missing", "not_needed", "skip"},
+    "believable": {"yes", "no", "n/a"},
+    "duration": {"written", "missing", "not_needed"},
+    "severity": {"written", "missing", "not_needed"},
+    "site": {"written", "missing", "not_needed"},
+    "side": {"written", "missing", "not_needed"},
 }
 
 
@@ -316,28 +328,38 @@ def parse_answer(text: str, entries: list[str], note: str = "") -> list[dict[str
             decided[str(item["id"])] = item
     if set(decided) != set(by_id):
         return None  # a complaint was skipped: not a complete check
-    out: list[dict[str, Any]] = []
+    # Each problem is (group key, rule, entry, model reason or None). Problems of one kind are merged into ONE alert
+    # naming every entry ("Duration is not written for 'Fever', 'Earpain'."), so the doctor reads each kind once.
+    problems: list[tuple[str, str, str, str | None]] = []
     unclear: set[str] = set()
+    flagged: set[str] = set()
     for cid, entry in by_id.items():
         item = decided[cid]
-        values = {k: str(item.get(k, "")).strip().casefold() for k in _CHOICES}
-        if any(v not in _CHOICES[k] for k, v in values.items()):
+        term = str(item.get("term", "")).strip().casefold()
+        if term not in {"clear", "unclear"}:
             return None
-        reason = str(item.get("reason", "")).strip()
-        if values["term"] == "unclear":
+        found: list[tuple[str, str, str | None]] = []
+        if term == "unclear":
             unclear.add(cid)
-            out.append(_finding("CC.1", entry, reason or f"'{entry}' is not a clear clinical complaint."))
-            continue  # A1 stops the other checks for this complaint only
-        if values["duration"] == "missing":
-            out.append(_finding("CC.3", entry, f"Duration is not written for '{entry}'."))
-        elif values["duration"] == "impossible":
-            out.append(_finding("CC.time", entry, reason or f"The duration written for '{entry}' cannot be true."))
-        if values["severity"] == "missing":
-            out.append(_finding("CC.2", entry, f"Severity is not written for '{entry}'; it decides how urgent care is."))
-        if values["site"] == "missing":
-            out.append(_finding("CC.4", entry, f"Where the symptom is, is not written for '{entry}'."))
-        elif values["side"] == "missing":
-            out.append(_finding("CC.4", entry, f"Which side (left, right or both) is not written for '{entry}'."))
+            found.append(("term", "CC.1", None))  # A1 stops the other checks for this complaint only
+        else:
+            values = {k: str(item.get(k, "")).strip().casefold() for k in _CHOICES}
+            if any(v not in _CHOICES[k] for k, v in values.items()):
+                return None
+            problem = str(item.get("problem") or "").strip()
+            if values["duration"] == "missing":
+                found.append(("duration", "CC.3", None))
+            elif values["believable"] == "no":
+                found.append(("time", "CC.time", problem or f"The duration written for '{entry}' is not believable."))
+            if values["severity"] == "missing":
+                found.append(("severity", "CC.2", None))
+            if values["site"] == "missing":
+                found.append(("site", "CC.4", None))
+            elif values["side"] == "missing":
+                found.append(("side", "CC.4", None))
+        if found:
+            flagged.add(cid)
+        problems += [(key, rule, entry, why) for key, rule, why in found]
     for group, default_rule in (("case", None), ("other", "CC.other")):
         for item in data.get(group) or []:
             if not isinstance(item, Mapping):
@@ -345,24 +367,54 @@ def parse_answer(text: str, entries: list[str], note: str = "") -> list[dict[str
             kind = str(item.get("kind", "")).strip().casefold()
             rule = default_rule or {"impossible_for_patient": "CC.demo", "finding_not_reflected": "CC.hs"}.get(kind)
             reason = str(item.get("reason", "")).strip()
-            ids = [str(i) for i in (item.get("ids") or []) if str(i) in by_id and str(i) not in unclear]
-            if not rule or not reason:
+            named = [str(i) for i in (item.get("ids") or []) if str(i) in by_id]
+            # Case and "other" problems restate an alert already given when they point at a non-medical entry ("the
+            # name and age are listed as complaints") or, for "other", at an entry that already has an alert.
+            # A complaint impossible for this patient is the more specific alert, so it is kept even when the model
+            # also called that entry unclear (the "not a clinical complaint" alert for it is dropped below).
+            skip = flagged if rule == "CC.other" else set() if rule == "CC.demo" else unclear
+            ids = [cid for cid in named if cid not in skip]
+            if not rule or not reason or (named and not ids):
                 continue
             # "A finding no complaint mentions" needs an abnormal finding in the note; with none it restated another
             # alert ("Pain for 3 days" got side-missing plus this, Dec 2026).
             if rule == "CC.hs" and not _ABNORMAL.search(note):
                 continue
-            # "Other" on a complaint that already has an alert restated that alert.
-            if rule == "CC.other":
-                ids = [cid for cid in ids if not any(f["evidence"] == by_id[cid] for f in out)]
             if rule == "CC.hs" and not ids:
-                out.append(_finding(rule, "; ".join(by_id.values()), reason))  # about the case, not one line
+                problems.append((rule, rule, "; ".join(by_id.values()), reason))  # about the case, not one line
                 continue
-            for cid in ids:
-                level = "high" if rule == "CC.demo" else "moderate"
-                out.append(_finding(rule, by_id[cid], reason, level))
-    seen: set[tuple[str, str]] = set()
-    return [f for f in out if not ((f["rule_id"], f["evidence"]) in seen or seen.add((f["rule_id"], f["evidence"])))]
+            problems += [(rule, rule, by_id[cid], reason) for cid in ids]
+    # A complaint impossible for the patient makes its duration moot ("pregnancy for two days" in a man is one alert).
+    impossible = {entry for _key, rule, entry, _why in problems if rule == "CC.demo"}
+    problems = [p for p in problems if not (p[1] in {"CC.time", "CC.1"} and p[2] in impossible)]
+    return _merge(problems)
+
+
+_TEMPLATES = {
+    "term": "Non-medical terms, not clinical complaints: {entries}.",
+    "duration": "Duration is not written for {entries}.",
+    "severity": "Severity is not written for {entries}; it decides how urgent care is.",
+    "site": "Where the symptom is, is not written for {entries}.",
+    "side": "Which side (left, right or both) is not written for {entries}.",
+}
+
+
+def _merge(problems: list[tuple[str, str, str, str | None]]) -> list[dict[str, Any]]:
+    """One alert per kind of problem, listing every entry it applies to (in the doctor's order)."""
+    groups: dict[str, dict[str, Any]] = {}
+    for key, rule, entry, why in problems:
+        g = groups.setdefault(key, {"rule": rule, "entries": [], "whys": []})
+        if entry not in g["entries"]:
+            g["entries"].append(entry)
+        if why and why not in g["whys"]:
+            g["whys"].append(why)
+    out = []
+    for key, g in groups.items():
+        quoted = ", ".join(f"'{e}'" for e in g["entries"])
+        why = _TEMPLATES[key].format(entries=quoted) if key in _TEMPLATES else " ".join(g["whys"])
+        level = "high" if g["rule"] == "CC.demo" else "moderate"
+        out.append(_finding(g["rule"], " | ".join(g["entries"]), why, level))
+    return out
 
 
 def audit_complaints(provider: Any, row: Mapping[str, Any]) -> dict[str, Any] | None:
@@ -371,10 +423,11 @@ def audit_complaints(provider: Any, row: Mapping[str, Any]) -> dict[str, Any] | 
     if not entries:
         return {"findings": [], "patient_note": patient_note(row)}
     messages = build_messages(row)
+    note = patient_note(row, include_cc=False)
     budget = min(1600, 220 + 90 * len(entries))
     for _attempt in range(2):
         text = provider.review(messages, budget, prefix=_PREFIX, stop=_STOP)
-        findings = parse_answer(text, entries, patient_note(row, include_cc=False))
+        findings = parse_answer(text, entries, note)
         if findings is not None:
             return {"findings": findings, "patient_note": patient_note(row), "raw": text}
     return None
