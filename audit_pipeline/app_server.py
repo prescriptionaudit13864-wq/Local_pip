@@ -61,7 +61,7 @@ def load_env() -> None:
 
 
 # Sections checked in one model call as a case, and the .env switch that turns each back to the two-layer check.
-_CASE_SWITCH = {"chiefComplaints": "CC_CHECK", "pastHistory": "HX_CHECK"}
+_CASE_SWITCH = {"chiefComplaints": "CC_CHECK", "pastHistory": "HX_CHECK", "investigations": "INV_CHECK"}
 
 
 def _as_case(section: str) -> bool:
@@ -158,20 +158,27 @@ class AuditService:
         return result
 
     def _section_as_case(self, payload: Mapping[str, Any], section: str) -> dict[str, Any] | None:
-        """A section checked in one model call against a patient note: chief complaints (cc_scenario.py) and past
-        history (hx_scenario.py). None when it is switched off (CC_CHECK=model, HX_CHECK=model) or the model gave
-        no usable answer: the two-layer check then runs."""
+        """A section checked in one model call against a patient note: chief complaints (cc_scenario.py), past
+        history (hx_scenario.py) and investigations (inv_scenario.py). None when it is switched off (CC_CHECK,
+        HX_CHECK or INV_CHECK=model) or the model gave no usable answer: the two-layer check then runs."""
         if not _as_case(section):
             return None
         if section == "chiefComplaints":
             from .cc_scenario import audit_complaints as check
-        else:
+        elif section == "pastHistory":
             from .hx_scenario import audit_history as check
+        else:
+            from .inv_scenario import audit_investigations as check
         domain = audit_domains_for(section)[0]
 
         started = perf_counter()
         item = normalize_payload(payload)
         row = visit_to_row(item["patient"], scope_live_record(section, item["record"]), item["visit_dt"])
+        if section == "investigations":  # earlier tests and results: is a test repeated while still valid?
+            from .case_note import prior_visits
+
+            history = list(item["history"]) + history_from_disk(self.data_dir, item["patient"])
+            row["Prior_Visits"] = prior_visits(item["patient"], history, item["visit_dt"])
         with self._lock:
             self._ready()
         try:

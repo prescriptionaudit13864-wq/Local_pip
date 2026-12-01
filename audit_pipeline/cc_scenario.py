@@ -28,27 +28,24 @@ CHIEF COMPLAINTS, one case (ids in brackets):
 Judge each complaint as an experienced clinician, using your own medical knowledge; where a question states this
 clinic's standard (from its physicians), follow it even if general practice would ask for more or less.
 For EACH complaint id, in order:
-A1  "term": "valid" if it states a symptom, health concern or reason for the visit (report collection, follow up),
-    in any wording, language or shorthand, even one that cannot happen in this patient (A2 judges that). "invalid"
+A1  "term": "valid" if it states a symptom, a health concern or another reason for the visit, in any wording,
+    language or shorthand, even one that cannot happen in this patient (A2 judges that). "invalid"
     if it is a name, a number or not a health matter; for such an entry write only its id and term.
 A2  "possible": can this complaint occur in this patient's body, given sex and age? "no" for a symptom of an organ
-    this patient does not have (a vaginal symptom in a man). Unusual is still "yes".
+    this patient does not have. Unusual is still "yes".
 A3  "duration": clinic standard: every symptom has its own duration in its own entry. Read only this entry's text:
     a duration in another entry does not count. "written", "missing", or "not_needed" for a visit that is not about a symptom.
-    "believable": could this symptom really have lasted as long as written? Clinic standard: a duration unusual for
-    the symptom (fever for months) is usually a typing error and is answered "no". "n/a" if not written.
-A4  "severity": clinic standard: asked ONLY where it decides emergency care today (chest pain, breathlessness, a
-    sudden severe headache, severe abdominal pain) and the symptom is not present for weeks; never for ordinary
-    complaints (itching, thirst, cough, fever, urinary symptoms, routine aches, back or joint pain, an ordinary
-    headache). "written" or "missing" for the first kind; "not_needed" for everything else.
+    "believable": could this symptom really have lasted as long as written? Clinic standard: a duration far longer
+    than this symptom usually lasts is usually a typing error and is answered "no". "n/a" if not written.
+A4  "severity": clinic standard: asked ONLY for a symptom where how bad it is decides whether the patient needs
+    emergency care today, and not for a symptom present for weeks; never for ordinary complaints. "written" or
+    "missing" for the first kind; "not_needed" for everything else.
 A5  "site": naming the body part or region is enough. "written", "missing", or "not_needed" for a symptom of the
     whole body or of one organ.
-    "side": clinic standard: for a body part people have more than one of (an ear, eye, limb, joint, breast,
-    tooth), which one must be written: "written" (left, right, both, which tooth) or "missing". "not_needed" for
-    anything else.
+    "side": clinic standard: for a body part people have more than one of, which one must be written: "written"
+    (left, right, both, or which one) or "missing". "not_needed" for anything else.
 
-Then for the case as a whole. A complaint today's readings do not confirm (fever with a normal temperature now) is
-not a problem.
+Then for the case as a whole. A complaint that today's readings do not confirm is not a problem.
 {findings_task}{values_task}A6  "other": a specific problem with the complaints that would change care and is not reported above. Usually
     none.
 
@@ -59,10 +56,8 @@ Answer with JSON only:
  "end": true}}"""
 
 _FINDINGS_TASK = """A7  ABNORMAL READINGS today: {findings}. Clinic standard: each is written as a complaint the patient
-    feels from it (fever for a high temperature, breathlessness for low oxygen, palpitation for a fast pulse,
-    dizziness for a low blood pressure; fever also covers the fast pulse and breathing that come with it); an
-    illness that could cause it (cough for a high temperature) is not enough. For each reading, the id of that
-    complaint, or "none".
+    feels from it, or from what usually comes with it; an illness that could cause it is not enough. For each
+    reading, the id of that complaint, or "none".
 """
 _FINDINGS_SCHEMA = '\n "findings": [{"id": "F1", "described_by": "CC1|none"}, ... one for each reading],'
 _VALUES_TASK = """A8  VALUES no living patient can have: {values}. For each, "typo": "yes" if it is a typing error to

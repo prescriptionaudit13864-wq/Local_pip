@@ -11,7 +11,7 @@ from audit_pipeline.app_server import load_env
 load_env()
 from transformers import AutoTokenizer
 from audit_pipeline.vllm_provider import VLLMProvider
-from audit_pipeline import cc_scenario as cc, hx_scenario as hx
+from audit_pipeline import cc_scenario as cc, hx_scenario as hx, inv_scenario as inv
 
 p = VLLMProvider()
 tok = AutoTokenizer.from_pretrained(os.environ["HF_MODEL"])
@@ -90,10 +90,45 @@ HELDOUT_HX = [
     (R("20", "M", Chief_Complaint="Thirst for 1 week", Past_History="Diabetes since 1990"), {"Hx.time.plausibility"}),
 ]
 
+
+PV_CBC = "- 27 Nov 2026 (5 days ago); complaints: Fever for 2 days; diagnosis: Viral fever; tests ordered: CBC; results: CBC: Normal."
+INV = [
+    (R("25", "F", Chief_Complaint="Fever for 3 days\nHeadache for 3 days", Investigation="Chest X-ray"), {"Inv.relevance"}),
+    (R("55", "M", Chief_Complaint="Frequent urination for 2 months", Investigation="HbA1c, Fasting blood sugar", Diagnosis="Type 2 diabetes mellitus"), set()),
+    (R("35", "M", Chief_Complaint="Burning micturition for 3 days", Investigation="Urine R/E", Diagnosis="Acute cystitis"), set()),
+    (R("30", "F", Chief_Complaint="Cough for 3 days", Investigation="CBX"), {"Inv.term.unrecognized"}),
+    (R("40", "M", Chief_Complaint="Lower abdominal pain for 1 week", Investigation="Pap smear"), {"Inv.demo.1"}),
+    (R("28", "F", Chief_Complaint="Headache for 2 days", On_Examination="Anemia (Absent)", Investigation="CBC"), {"Inv.relevance"}),
+    (R("30", "M", Chief_Complaint="Fever for 7 days", Investigation="CBC", Diagnosis="Suspected typhoid fever"), {"Inv.dx"}),
+    (R("45", "M", Chief_Complaint="Cough for 4 weeks", Investigation="CBC"), set()),  # regional test not asked (finding)
+    (R("30", "M", Chief_Complaint="Fever for 3 days", Investigation="CBC", Prior_Visits=PV_CBC), {"Inv.followup.redundant"}),
+    (R("35", "F", Chief_Complaint="Headache for 1 month", Investigation="CT scan of brain", Diagnosis="Tension headache"), {"Inv.relevance"}),
+    (R("60", "M", Chief_Complaint="Headache for 2 days", Past_History="Hypertension for 10 years", Health_Screening="Blood Pressure: 160/100", Investigation="S. creatinine, Lipid profile, ECG"), set()),
+    (R("26", "F", Chief_Complaint="Routine antenatal check-up", ANC_Notes="24 weeks pregnant", Investigation="OGTT"), set()),
+]
+HELDOUT_INV = [
+    (R("30", "M", Chief_Complaint="Fever for 2 days", Investigation="Platelet count, NS1 antigen"), set()),
+    (R("40", "F", Chief_Complaint="Pain abdomen for 3 days", Investigation="USG of whole abdomen"), set()),
+    (R("35", "F", Chief_Complaint="Weight gain for 3 months\nTiredness for 3 months", Investigation="Thyroid function test"), set()),
+    (R("50", "M", Chief_Complaint="Left knee pain for 2 weeks", Investigation="X-ray left knee"), set()),
+    (R("30", "F", Chief_Complaint="Burning micturition for 3 days", Investigation="X-ray chest"), {"Inv.relevance"}),
+    (R("30", "F", Chief_Complaint="Infertility for 2 years", Investigation="Semen analysis"), {"Inv.demo.1"}),
+    (R("50", "M", Chief_Complaint="Leg swelling for 1 week", Investigation="S. createnine"), {"Inv.term.unrecognized"}),
+    (R("30", "M", Chief_Complaint="Cough for 3 days", Investigation="Xyz test"), {"Inv.term.unrecognized"}),
+    (R("25", "M", Chief_Complaint="Fever with chills for 4 days", Investigation="CBC", Diagnosis="Suspected malaria"), {"Inv.dx"}),
+    (R("55", "M", Chief_Complaint="Follow up of diabetes", Investigation="HbA1c", Prior_Visits="- 18 Nov 2026 (14 days ago); diagnosis: Type 2 diabetes mellitus; tests ordered: HbA1c; results: HbA1c: 8.2%."), {"Inv.followup.redundant"}),
+    (R("55", "M", Chief_Complaint="Follow up of diabetes", Investigation="HbA1c", Prior_Visits="- 05 Sep 2026 (88 days ago); diagnosis: Type 2 diabetes mellitus; tests ordered: HbA1c; results: HbA1c: 8.2%."), set()),
+    (R("5", "F", Chief_Complaint="Fever for 2 days", Investigation="CBC, NS1 antigen"), set()),
+    (R("40", "F", Chief_Complaint="Weakness for 2 months", On_Examination="Anemia (Absent)", Investigation="Hb%"), set()),
+    (R("55", "M", Chief_Complaint="Chest pain for 2 hours", Investigation="ECG, Troponin I"), set()),
+]
 if "--heldout" in sys.argv:
-    CC, HX = HELDOUT_CC, HELDOUT_HX
+    CC, HX, INV = HELDOUT_CC, HELDOUT_HX, HELDOUT_INV
 out = {"cases": [], "tokens": {}}
-for name, cases, fn, build in (("CC", CC, cc.audit_complaints, cc.build_messages), ("HX", HX, hx.audit_history, hx.build_messages)):
+ONLY = next((a.split("=", 1)[1].upper().split(",") for a in sys.argv if a.startswith("--only=")), ["CC", "HX", "INV"])
+for name, cases, fn, build in (("CC", CC, cc.audit_complaints, cc.build_messages), ("HX", HX, hx.audit_history, hx.build_messages), ("INV", INV, inv.audit_investigations, inv.build_messages)):
+    if name not in ONLY:
+        continue
     m = build(cases[0][0]); out["tokens"][name] = len(tok(m[0]["content"] + m[1]["content"])["input_ids"])
     for row, want in cases:
         runs, times = [], []
@@ -102,10 +137,10 @@ for name, cases, fn, build in (("CC", CC, cc.audit_complaints, cc.build_messages
             runs.append(sorted({f["rule_id"] for f in r["findings"]}) if r else None)
         ok = sum((set(x or []) in ({"Hx.duplicate"}, {"Hx.context.conflict"})) if want == "dup-or-conflict" else set(x or []) == want for x in runs)
         text = (fn(p, row) or {}).get("findings", [])
-        out["cases"].append({"check": name, "input": row.get("Chief_Complaint") if name == "CC" else row.get("Past_History"),
+        out["cases"].append({"check": name, "input": row.get({"CC": "Chief_Complaint", "HX": "Past_History", "INV": "Investigation"}[name]),
                              "want": want if isinstance(want, str) else sorted(want), "runs": runs, "ok": ok, "time": sum(times) / 3, "why": [f["why"] for f in text]})
-        print(f"{name} {ok}/3 {sum(times)/3:.2f}s {row.get('Chief_Complaint' if name == 'CC' else 'Past_History', '')!r:60.60} want={want if isinstance(want, str) else sorted(want)} got={runs[0]}")
-for name in ("CC", "HX"):
+        print(f"{name} {ok}/3 {sum(times)/3:.2f}s {row.get({'CC': 'Chief_Complaint', 'HX': 'Past_History', 'INV': 'Investigation'}[name], '')!r:60.60} want={want if isinstance(want, str) else sorted(want)} got={runs[0]}")
+for name in ONLY:
     cs = [c for c in out["cases"] if c["check"] == name]
     print(f"== {name}: {sum(c['ok'] for c in cs)}/{3 * len(cs)} runs right | mean {sum(c['time'] for c in cs)/len(cs):.2f}s | prompt {out['tokens'][name]} tokens")
 json.dump(out, open(sys.argv[1], "w", encoding="utf-8"), indent=1)

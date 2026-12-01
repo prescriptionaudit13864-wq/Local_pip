@@ -41,7 +41,7 @@ B3  "possible": leaving the timing aside, can this history be true for this pati
 B4  "detail": clinic standard: only three details are asked for, and nothing more (no reaction, subtype, stage,
     duration or control). "missing_allergen" if an allergy does not name what the patient is allergic to;
     "missing_operation" if a surgery does not name the operation in any words; "missing_type" if a condition is
-    too vague to tell which disease it is (a disease named in common words, like "sugar" or "pressure", is enough);
+    too vague to tell which disease it is (a disease named in common words is enough);
     otherwise "complete".
 
 Then for the history as a whole (usually none of these):

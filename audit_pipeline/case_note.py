@@ -266,3 +266,27 @@ def patient_note(row: Mapping[str, Any], *, include_cc: bool = True, exclude: tu
             value = _exam_text(value) or value
         sentences.append(f"{lead}: {value}.")
     return " ".join(sentences)
+
+
+def prior_visits(patient: Mapping[str, Any], history: list[Mapping[str, Any]], before: Any, days: int = 90) -> str:
+    """Earlier visits of this patient within `days` before `before`, newest first, one line each: complaints,
+    diagnosis, tests ordered and their results ("" when none). Only what was written at those visits."""
+    from .app_adapter import _to_datetime, visit_to_row
+
+    lines: list[tuple[Any, str]] = []
+    seen: set[str] = set()
+    for visit in history:
+        when = _to_datetime(visit.get("id")) or _to_datetime(visit.get("_savedAt")) or _to_datetime(visit.get("dateISO"))
+        key = str(visit.get("id") or when)
+        if not when or not before or when >= before or (before - when).days > days or key in seen:
+            continue
+        seen.add(key)
+        row = visit_to_row(patient, visit, when)
+        parts = [f"{when:%d %b %Y} ({(before - when).days} days ago)"]
+        for field, lead in (("Chief_Complaint", "complaints"), ("Diagnosis", "diagnosis"),
+                            ("Investigation", "tests ordered"), ("Investigation_Results", "results")):
+            value = str(row.get(field, "") or "").strip().replace("\n", "; ")
+            if value:
+                parts.append(f"{lead}: {value}")
+        lines.append((when, "- " + "; ".join(parts) + "."))
+    return "\n".join(text for _when, text in sorted(lines, reverse=True))
