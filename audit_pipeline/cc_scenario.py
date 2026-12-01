@@ -20,7 +20,9 @@ Design (team request, Dec 2026; first version by another session as scenario_aud
        answered wrongly with "Fever" written next to a high temperature (Dec 2026).
     A6 any other specific problem not already reported.
 - A screening value no patient can have (999 F, typed for 99.9 F) is written in the note as "not a possible value,
-  probably a typing error", never labelled high, and is not asked about.
+  probably a typing error", never labelled high, and is never matched to a complaint. A8 asks the model whether each
+  such value is a typing error; "yes" raises one merged alert ("Screening value not possible, probably a typing
+  error: 'Temperature 999 F'"). The screening section has no check of its own, so it is caught here.
 - The model writes its reasoning first and its decisions as fixed words; code turns the decisions into alerts with the
   rule ids the rest of the system uses (alert records, doctor feedback, tests):
     A1 -> CC.1, A2 -> CC.demo (impossible for the patient) or CC.hs (finding not reflected), A3 -> CC.3 (missing) or
@@ -208,6 +210,18 @@ def abnormal_findings(row: Mapping[str, Any]) -> list[str]:
             if label in _FINDING_LABELS.get(name, ())]
 
 
+def impossible_readings(row: Mapping[str, Any]) -> list[str]:
+    """Screening values no living patient can have ('Temperature 999 F'): asked to the model as possible typing errors."""
+    age = _age_years(row)
+    sex = {"M": "male", "F": "female"}.get(str(row.get("Gender", "")), "")
+    out = []
+    for part in re.split(r",\s*(?=[^,:]+:)", str(row.get("Health_Screening", "") or "")):
+        term, _, value = (s.strip() for s in part.partition(":"))
+        if term and value and _label(term, value, age, sex) == _IMPOSSIBLE:
+            out.append(f"{term} {value}")
+    return out
+
+
 def _join(items: list[str]) -> str:
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
 
@@ -296,12 +310,13 @@ A5  Site and side, two separate questions:
 Then, for the case as a whole (a complaint the recorded values do not confirm right now, such as fever with a
 normal temperature today, is NOT a problem; a screening value marked "not a possible value" is a typing error in the
 screening, not a complaint problem):
-{findings_task}A6  Any other specific problem with the complaints that would change care and is NOT already reported above
-    (not a missing detail, a non-medical entry, an impossible complaint or an abnormal reading). Usually none.
+{findings_task}{values_task}A6  Any other specific problem with the complaints that would change care and is NOT already reported above
+    (not a missing detail, a non-medical entry, an impossible complaint, an abnormal reading or a screening typing
+    error). Usually none.
 
 Write "problem" (one short sentence) only when "possible" or "believable" is "no", otherwise leave it "".
 Answer with JSON only, in this form:
-{{"complaints": [{{"id": "CC1", "term": "clear|unclear", "possible": "yes|no", "duration": "written|missing|not_needed", "believable": "yes|no|n/a", "severity": "written|missing|not_needed", "site": "written|missing|not_needed", "side": "written|missing|not_needed", "problem": ""}}, {{"id": "CC2", "term": "unclear"}}, ... one for each of the {count} complaints],{findings_schema}
+{{"complaints": [{{"id": "CC1", "term": "clear|unclear", "possible": "yes|no", "duration": "written|missing|not_needed", "believable": "yes|no|n/a", "severity": "written|missing|not_needed", "site": "written|missing|not_needed", "side": "written|missing|not_needed", "problem": ""}}, {{"id": "CC2", "term": "unclear"}}, ... one for each of the {count} complaints],{findings_schema}{values_schema}
  "other": [{{"ids": ["CC1"], "reason": "one short sentence"}}],
  "end": true}}"""
 
@@ -312,7 +327,12 @@ _FINDINGS_TASK = """A7  ABNORMAL READINGS recorded today: {findings}.
     fainting or weakness a low blood pressure or slow pulse; headache, chest pain or blurred vision a very high blood
     pressure. Give that complaint's id, or "none" if no complaint describes it.
 """
-_FINDINGS_SCHEMA = '\n "findings": [{{"id": "F1", "described_by": "CC1|none"}}, ... one for each reading],'
+_FINDINGS_SCHEMA = '\n "findings": [{"id": "F1", "described_by": "CC1|none"}, ... one for each reading],'
+_VALUES_TASK = """A8  SCREENING VALUES outside the range a living patient can have: {values}.
+    For each value: is it a typing error the doctor should correct ("typo": "yes"), or could it be a real reading of
+    this patient ("typo": "no")? 999 F for a temperature or 1200/80 for a blood pressure is a typing error.
+"""
+_VALUES_SCHEMA = '\n "values": [{"id": "V1", "typo": "yes|no"}, ... one for each value],'
 
 _PREFIX = '{"complaints": ['
 _STOP = '"end": true}'
@@ -335,13 +355,17 @@ def build_messages(row: Mapping[str, Any]) -> list[dict[str, str]]:
     entries = complaint_entries(row)
     complaints = "; ".join(f"[CC{i}] {text}" for i, text in enumerate(entries, 1))
     findings = abnormal_findings(row)
+    values = impossible_readings(row)
     task = TASK.format(
         note=patient_note(row, include_cc=False),
         complaints=complaints,
         count=len(entries),
         findings_task=_FINDINGS_TASK.format(findings="; ".join(f"[F{i}] {f}" for i, f in enumerate(findings, 1)))
         if findings else "",
-        findings_schema=_FINDINGS_SCHEMA.replace("{{", "{").replace("}}", "}") if findings else "",
+        findings_schema=_FINDINGS_SCHEMA if findings else "",
+        values_task=_VALUES_TASK.format(values="; ".join(f"[V{i}] {v}" for i, v in enumerate(values, 1)))
+        if values else "",
+        values_schema=_VALUES_SCHEMA if values else "",
     )
     return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": task}]
 
@@ -369,7 +393,9 @@ def _finding(rule: str, entry: str, why: str, level: str = "moderate") -> dict[s
     }
 
 
-def parse_answer(text: str, entries: list[str], readings: list[str] = ()) -> list[dict[str, Any]] | None:
+def parse_answer(
+    text: str, entries: list[str], readings: list[str] = (), screening_values: list[str] = ()
+) -> list[dict[str, Any]] | None:
     """Alerts from the model's decisions; None when the answer is unusable (the caller then retries or falls back)."""
     data = _first_json(text)
     if not isinstance(data, Mapping) or not isinstance(data.get("complaints"), list):
@@ -427,6 +453,14 @@ def parse_answer(text: str, entries: list[str], readings: list[str] = ()) -> lis
         if 0 <= index < len(readings) and str(item.get("described_by", "")).strip() not in clear_ids:
             hs_missed.append(readings[index])
     problems += [("hs", "CC.hs", reading, None) for reading in hs_missed]
+    # A8: a screening value no patient can have, raised only when the model calls it a typing error.
+    for item in data.get("values") or []:
+        if not isinstance(item, Mapping):
+            continue
+        vid = str(item.get("id", ""))
+        index = int(vid[1:]) - 1 if re.fullmatch(r"V\d+", vid) else -1
+        if 0 <= index < len(screening_values) and str(item.get("typo", "")).strip().casefold() == "yes":
+            problems.append(("typo", "CC.hs", screening_values[index], None))
     # "Other" must be something not reported above. On an entry that already has an alert, on a non-medical entry, or
     # next to an unexplained reading (the model restated "very low SpO2 but only a cough") it repeated an alert.
     for item in data.get("other") or []:
@@ -446,6 +480,7 @@ _TEMPLATES = {
     "site": "Where the symptom is, is not written for {entries}.",
     "side": "Which side (left, right or both) is not written for {entries}.",
     "hs": "Recorded today but no complaint describes it: {entries}.",
+    "typo": "Screening value not possible, probably a typing error: {entries}. Please correct it.",
 }
 
 
@@ -474,10 +509,11 @@ def audit_complaints(provider: Any, row: Mapping[str, Any]) -> dict[str, Any] | 
         return {"findings": [], "patient_note": patient_note(row)}
     messages = build_messages(row)
     readings = abnormal_findings(row)
-    budget = min(1600, 220 + 90 * len(entries) + 20 * len(readings))
+    values = impossible_readings(row)
+    budget = min(1600, 220 + 90 * len(entries) + 20 * (len(readings) + len(values)))
     for _attempt in range(2):
         text = provider.review(messages, budget, prefix=_PREFIX, stop=_STOP)
-        findings = parse_answer(text, entries, readings)
+        findings = parse_answer(text, entries, readings, values)
         if findings is not None:
             return {"findings": findings, "patient_note": patient_note(row), "raw": text}
     return None
