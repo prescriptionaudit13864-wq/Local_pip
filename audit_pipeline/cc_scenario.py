@@ -218,19 +218,27 @@ CHIEF COMPLAINTS, read together as one case (ids in brackets):
 
 Check the chief complaints. First, for EACH complaint id in order:
 A1  Is it a clear, understandable clinical complaint? Patient wording, Bangla and common abbreviations are fine.
-    If it is not ("unclear"), set duration, severity and site to "skip" for it and go on to the next complaint.
+    If it is not ("unclear"), set duration, severity, site and side to "skip" for it and go on to the next complaint.
 A3  Duration. "not_needed" for visits that are not a symptom (follow up, report collection, came for a test,
     pregnancy registration without symptoms). Otherwise "written" if a duration or onset is given INSIDE THIS
     COMPLAINT'S OWN ENTRY (one duration for several symptoms in the same entry counts; a duration in another [id]
     entry never does), "missing" if not, and "impossible" if the written
     duration cannot be true for this patient (longer than the patient's age, a pregnancy longer than 10 months,
     weight loss over one day).
-A4  Severity. "not_needed" unless severity decides how urgent care is (chest pain, breathlessness, sudden severe
-    headache, severe abdominal pain). Fever, cough, itching, urinary symptoms, routine aches, back, joint or ordinary
-    headache, and any symptom present for weeks, do not need a severity. Then "written" or "missing".
-A5  Site or side. "not_needed" unless the complaint is about a body part that exists on both sides or more than once
-    (ear, eye, limb, joint, breast, kidney, tooth) or a pain whose place is not said. Midline areas (head, neck, chest,
-    abdomen, back, throat) and single organs need no side. Then "written" or "missing".
+A4  Severity. NEEDED for symptoms whose severity decides how urgent care is: chest pain, breathlessness or shortness
+    of breath, sudden or severe headache, severe abdominal pain, bleeding. For these the answer is "missing" unless
+    the entry says how bad it is (mild, moderate, severe, a 0-10 score, or what the patient cannot do because of it).
+    NOT needed ("not_needed") for fever, cough, itching, urinary symptoms, routine aches, back, joint or ordinary
+    headache, or any symptom present for weeks.
+A5  Site and side, two separate questions:
+    "site": WHERE the symptom is. "missing" only for a pain, swelling or rash whose place is not said at all ("pain",
+    "swelling"); otherwise "written" (the named body part is the site) or "not_needed" (fever, cough, a whole-body
+    symptom).
+    "side": WHICH ONE, for a body part that exists on both sides or more than once: ear, eye, nostril, arm, hand,
+    leg, foot, knee, hip, shoulder, elbow, wrist, ankle, joint of a limb, breast, kidney, tooth. Naming the body part
+    ("knee pain", "ear discharge") is the site, NOT the side: the side is "written" only if left, right, both or
+    which tooth is stated, otherwise "missing". Midline areas (head, neck, chest, abdomen, back, throat) and single
+    organs: "not_needed".
 
 Then, for the case as a whole:
 A2  "impossible_for_patient": a complaint that cannot happen in this patient (sex, age or anatomy, e.g. pregnancy or
@@ -242,7 +250,7 @@ A2  "impossible_for_patient": a complaint that cannot happen in this patient (se
 A6  Any other specific problem with the complaints that would change care. Usually none.
 
 Write a short reason first, then the decisions. Answer with JSON only, in this form:
-{{"complaints": [{{"id": "CC1", "reason": "one short sentence", "term": "clear|unclear", "duration": "written|missing|not_needed|impossible|skip", "severity": "written|missing|not_needed|skip", "site": "written|missing|not_needed|skip"}}, ... one for each of the {count} complaints],
+{{"complaints": [{{"id": "CC1", "reason": "one short sentence", "term": "clear|unclear", "duration": "written|missing|not_needed|impossible|skip", "severity": "written|missing|not_needed|skip", "site": "written|missing|not_needed|skip", "side": "written|missing|not_needed|skip"}}, ... one for each of the {count} complaints],
  "case": [{{"ids": ["CC2"], "kind": "impossible_for_patient|finding_not_reflected", "reason": "one short sentence"}}],
  "other": [{{"ids": ["CC1"], "reason": "one short sentence"}}],
  "end": true}}"""
@@ -254,6 +262,7 @@ _CHOICES = {
     "duration": {"written", "missing", "not_needed", "impossible", "skip"},
     "severity": {"written", "missing", "not_needed", "skip"},
     "site": {"written", "missing", "not_needed", "skip"},
+    "side": {"written", "missing", "not_needed", "skip"},
 }
 
 
@@ -292,7 +301,10 @@ def _finding(rule: str, entry: str, why: str, level: str = "moderate") -> dict[s
     }
 
 
-def parse_answer(text: str, entries: list[str]) -> list[dict[str, Any]] | None:
+_ABNORMAL = re.compile(r"\b(high|low|raised|very|overweight|obese)\b", re.IGNORECASE)
+
+
+def parse_answer(text: str, entries: list[str], note: str = "") -> list[dict[str, Any]] | None:
     """Alerts from the model's decisions; None when the answer is unusable (the caller then retries or falls back)."""
     data = _first_json(text)
     if not isinstance(data, Mapping) or not isinstance(data.get("complaints"), list):
@@ -323,7 +335,9 @@ def parse_answer(text: str, entries: list[str]) -> list[dict[str, Any]] | None:
         if values["severity"] == "missing":
             out.append(_finding("CC.2", entry, f"Severity is not written for '{entry}'; it decides how urgent care is."))
         if values["site"] == "missing":
-            out.append(_finding("CC.4", entry, f"The site or side is not written for '{entry}'."))
+            out.append(_finding("CC.4", entry, f"Where the symptom is, is not written for '{entry}'."))
+        elif values["side"] == "missing":
+            out.append(_finding("CC.4", entry, f"Which side (left, right or both) is not written for '{entry}'."))
     for group, default_rule in (("case", None), ("other", "CC.other")):
         for item in data.get(group) or []:
             if not isinstance(item, Mapping):
@@ -334,6 +348,13 @@ def parse_answer(text: str, entries: list[str]) -> list[dict[str, Any]] | None:
             ids = [str(i) for i in (item.get("ids") or []) if str(i) in by_id and str(i) not in unclear]
             if not rule or not reason:
                 continue
+            # "A finding no complaint mentions" needs an abnormal finding in the note; with none it restated another
+            # alert ("Pain for 3 days" got side-missing plus this, Dec 2026).
+            if rule == "CC.hs" and not _ABNORMAL.search(note):
+                continue
+            # "Other" on a complaint that already has an alert restated that alert.
+            if rule == "CC.other":
+                ids = [cid for cid in ids if not any(f["evidence"] == by_id[cid] for f in out)]
             if rule == "CC.hs" and not ids:
                 out.append(_finding(rule, "; ".join(by_id.values()), reason))  # about the case, not one line
                 continue
@@ -353,7 +374,7 @@ def audit_complaints(provider: Any, row: Mapping[str, Any]) -> dict[str, Any] | 
     budget = min(1600, 220 + 90 * len(entries))
     for _attempt in range(2):
         text = provider.review(messages, budget, prefix=_PREFIX, stop=_STOP)
-        findings = parse_answer(text, entries)
+        findings = parse_answer(text, entries, patient_note(row, include_cc=False))
         if findings is not None:
             return {"findings": findings, "patient_note": patient_note(row), "raw": text}
     return None
