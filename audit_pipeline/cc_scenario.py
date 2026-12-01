@@ -13,10 +13,14 @@ Design (team request, Dec 2026; first version by another session as scenario_aud
     A3 duration: needed for this complaint? written? possible for this patient?
     A4 severity: needed (only where it decides urgency)? written?
     A5 site or side: needed? written?
+    A2 possible for this patient (sex, age, anatomy)? It does not stop A3-A5.
   and for the case as a whole:
-    A2 a complaint impossible for this patient (sex, age, anatomy), or a clearly abnormal recorded finding that no
-       complaint mentions. A2 does not stop A3-A5: a missing duration is missing whatever the vitals say.
-    A6+ any other specific problem that would change care.
+    A7 each clearly abnormal screening reading, listed by code (F1, F2...): which complaint describes it, or none.
+       Asking "which complaint" per reading replaced "is any abnormal finding not mentioned?", which the model
+       answered wrongly with "Fever" written next to a high temperature (Dec 2026).
+    A6 any other specific problem not already reported.
+- A screening value no patient can have (999 F, typed for 99.9 F) is written in the note as "not a possible value,
+  probably a typing error", never labelled high, and is not asked about.
 - The model writes its reasoning first and its decisions as fixed words; code turns the decisions into alerts with the
   rule ids the rest of the system uses (alert records, doctor feedback, tests):
     A1 -> CC.1, A2 -> CC.demo (impossible for the patient) or CC.hs (finding not reflected), A3 -> CC.3 (missing) or
@@ -74,6 +78,9 @@ def _age_years(row: Mapping[str, Any]) -> float | None:
     return value
 
 
+_IMPOSSIBLE = "not a possible value, probably a typing error"
+
+
 def _band(value: float, low: float, high: float) -> str:
     return "low" if value < low else "high" if value > high else "normal"
 
@@ -106,10 +113,14 @@ def _label(term: str, value: str, age: float | None, sex: str) -> str | None:
     name = _ALIASES.get(term.strip().casefold(), term.strip().casefold())
     text = value.strip().casefold().replace("°", " ")
     if name == "blood pressure":
-        m = re.search(r"(\d{2,3})\s*/\s*(\d{2,3})", text)
-        if not m or age is None or age < 18:
+        m = re.search(r"(\d{2,4})\s*/\s*(\d{2,4})", text)
+        if not m:
             return None
         sys_, dia = int(m[1]), int(m[2])
+        if sys_ > 300 or dia > 200 or sys_ <= dia:
+            return _IMPOSSIBLE
+        if age is None or age < 18:
+            return None
         if sys_ >= 180 or dia >= 120:
             return "very high"
         if sys_ >= 140 or dia >= 90:
@@ -119,20 +130,23 @@ def _label(term: str, value: str, age: float | None, sex: str) -> str | None:
     if not m:
         return None
     number = float(m[1])
+    # A value no living patient can have is a typing error (999 F for 99.9 F), never "high".
     if name == "temperature":
         fahrenheit = number if number > 45 else number * 9 / 5 + 32
+        if not 86 <= fahrenheit <= 113:
+            return _IMPOSSIBLE
         if fahrenheit >= 100.4:
             return "high"
         if fahrenheit >= 99.5:
             return "slightly raised"
         return "low" if fahrenheit < 95 else "normal"
     if name == "heart rate":
-        return _band(number, *_heart_rate_range(age))
+        return _IMPOSSIBLE if not 20 <= number <= 300 else _band(number, *_heart_rate_range(age))
     if name == "respiratory rate":
-        return _band(number, *_respiratory_range(age))
+        return _IMPOSSIBLE if not 4 <= number <= 120 else _band(number, *_respiratory_range(age))
     if name == "spo2":
-        if number > 100:
-            return None
+        if not 40 <= number <= 100:
+            return _IMPOSSIBLE
         return "very low" if number < 90 else "low" if number < 95 else "normal"
     if name == "bmi":
         if age is None or age < 18:
@@ -151,13 +165,13 @@ def _label(term: str, value: str, age: float | None, sex: str) -> str | None:
     return None
 
 
-def _measurements(text: str, age: float | None, sex: str) -> list[str]:
-    """'Temperature: 101 F, Pulse Rate: 70' -> ['high temperature (101 F)', 'normal heart rate (70)']."""
+def _readings(text: str, age: float | None, sex: str) -> list[tuple[str, str | None, str]]:
+    """'Temperature: 101 F, Pulse Rate: 70' -> [('temperature', 'high', 'high temperature (101 F)'), ...]."""
     out = []
     for part in re.split(r",\s*(?=[^,:]+:)", text):
         if ":" not in part:
             if part.strip():
-                out.append(part.strip())
+                out.append(("", None, part.strip()))
             continue
         term, value = (s.strip() for s in part.split(":", 1))
         if not term or not value:
@@ -165,8 +179,33 @@ def _measurements(text: str, age: float | None, sex: str) -> list[str]:
         name = _ALIASES.get(term.casefold(), term.casefold())
         shown = _NAMES.get(name, name if name in _ALIASES.values() else term)
         label = _label(term, value, age, sex)
-        out.append(f"{label} {shown} ({value})" if label else f"{shown} ({value})")
+        if label == _IMPOSSIBLE:
+            out.append((name, label, f"{shown} ({value}; {label})"))
+        else:
+            out.append((name, label, f"{label} {shown} ({value})" if label else f"{shown} ({value})"))
     return out
+
+
+def _measurements(text: str, age: float | None, sex: str) -> list[str]:
+    return [shown for _name, _label_, shown in _readings(text, age, sex)]
+
+
+# Readings a complaint should explain when they are clearly abnormal (BMI, sugar and Hb are not complaint matters).
+_FINDING_LABELS = {
+    "temperature": {"high"},
+    "spo2": {"low", "very low"},
+    "blood pressure": {"very high", "low"},
+    "heart rate": {"high", "low"},
+    "respiratory rate": {"high", "low"},
+}
+
+
+def abnormal_findings(row: Mapping[str, Any]) -> list[str]:
+    """The clearly abnormal screening readings, worded as in the note ('high temperature (102 F)')."""
+    age = _age_years(row)
+    sex = {"M": "male", "F": "female"}.get(str(row.get("Gender", "")), "")
+    return [shown for name, label, shown in _readings(str(row.get("Health_Screening", "") or ""), age, sex)
+            if label in _FINDING_LABELS.get(name, ())]
 
 
 def _join(items: list[str]) -> str:
@@ -228,10 +267,13 @@ A1  Is it a clear, understandable clinical complaint? Patient wording, Bangla an
     Names, numbers and other non-medical words are "unclear". A real medical complaint that cannot happen in this
     patient (pregnancy in a man, erectile dysfunction in a woman) is "clear" here; A2 reports it. For an unclear
     complaint write only its id and term, and go on to the next complaint.
+A2  "possible": can this complaint happen in this patient? "no" only when sex, age or anatomy rule it out
+    (pregnancy or vaginal symptoms in a male, erectile dysfunction in a female, menstrual problems in a young child).
 A3  Duration. "duration": "written" if a duration or onset is given INSIDE THIS COMPLAINT'S OWN ENTRY (one duration
     for several symptoms in the same entry counts; a duration in another [id] entry never does), "missing" if not,
     and "not_needed" only for visits that are not a symptom (follow up, report collection, came for a test, pregnancy
-    registration without symptoms).    "believable": is the written duration believable for this complaint? "no" when it is longer than the patient's
+    registration without symptoms).
+    "believable": is the written duration believable for this complaint? "no" when it is longer than the patient's
     age, a pregnancy longer than 10 months, weight loss over one day, or a short-lived symptom lasting far longer
     than it does: fever, cold, sore throat, vomiting or loose motion for months or years (days or weeks was most
     likely meant). Long-standing complaints (joint, back or abdominal pain, itching, weight loss, cough) are
@@ -251,25 +293,31 @@ A5  Site and side, two separate questions:
     which tooth is stated, otherwise "missing". Midline areas (head, neck, chest, abdomen, back, throat) and single
     organs: "not_needed".
 
-Then, for the case as a whole:
-A2  "impossible_for_patient": a complaint that cannot happen in this patient (sex, age or anatomy, e.g. pregnancy or
-    vaginal symptoms in a male). "finding_not_reflected": a clearly abnormal finding in the note (high temperature,
-    low or very low SpO2, very high blood pressure, a much faster or slower pulse than normal for the age) that no
-    complaint mentions. A complaint the recorded values do not confirm right now (fever with a normal temperature
-    today) is NOT a problem, and two unusual values together are not a complaint problem. Leave the list empty when
-    nothing fits.
-A6  Any other specific problem with the complaints that would change care. Usually none.
+Then, for the case as a whole (a complaint the recorded values do not confirm right now, such as fever with a
+normal temperature today, is NOT a problem; a screening value marked "not a possible value" is a typing error in the
+screening, not a complaint problem):
+{findings_task}A6  Any other specific problem with the complaints that would change care and is NOT already reported above
+    (not a missing detail, a non-medical entry, an impossible complaint or an abnormal reading). Usually none.
 
-Write "problem" (one short sentence) only when "believable" is "no", otherwise leave it "".
+Write "problem" (one short sentence) only when "possible" or "believable" is "no", otherwise leave it "".
 Answer with JSON only, in this form:
-{{"complaints": [{{"id": "CC1", "term": "clear|unclear", "duration": "written|missing|not_needed", "believable": "yes|no|n/a", "severity": "written|missing|not_needed", "site": "written|missing|not_needed", "side": "written|missing|not_needed", "problem": ""}}, {{"id": "CC2", "term": "unclear"}}, ... one for each of the {count} complaints],
- "case": [{{"ids": ["CC2"], "kind": "impossible_for_patient|finding_not_reflected", "reason": "one short sentence"}}],
+{{"complaints": [{{"id": "CC1", "term": "clear|unclear", "possible": "yes|no", "duration": "written|missing|not_needed", "believable": "yes|no|n/a", "severity": "written|missing|not_needed", "site": "written|missing|not_needed", "side": "written|missing|not_needed", "problem": ""}}, {{"id": "CC2", "term": "unclear"}}, ... one for each of the {count} complaints],{findings_schema}
  "other": [{{"ids": ["CC1"], "reason": "one short sentence"}}],
  "end": true}}"""
+
+_FINDINGS_TASK = """A7  ABNORMAL READINGS recorded today: {findings}.
+    For each reading, which complaint describes it? Fever, feverish or body heat describes a high temperature;
+    breathlessness or shortness of breath a low SpO2 or fast breathing; palpitation a fast pulse, and a fever
+    complaint also accounts for a fast pulse or fast breathing when the temperature is high; dizziness,
+    fainting or weakness a low blood pressure or slow pulse; headache, chest pain or blurred vision a very high blood
+    pressure. Give that complaint's id, or "none" if no complaint describes it.
+"""
+_FINDINGS_SCHEMA = '\n "findings": [{{"id": "F1", "described_by": "CC1|none"}}, ... one for each reading],'
 
 _PREFIX = '{"complaints": ['
 _STOP = '"end": true}'
 _CHOICES = {
+    "possible": {"yes", "no"},
     "believable": {"yes", "no", "n/a"},
     "duration": {"written", "missing", "not_needed"},
     "severity": {"written", "missing", "not_needed"},
@@ -286,7 +334,15 @@ def complaint_entries(row: Mapping[str, Any]) -> list[str]:
 def build_messages(row: Mapping[str, Any]) -> list[dict[str, str]]:
     entries = complaint_entries(row)
     complaints = "; ".join(f"[CC{i}] {text}" for i, text in enumerate(entries, 1))
-    task = TASK.format(note=patient_note(row, include_cc=False), complaints=complaints, count=len(entries))
+    findings = abnormal_findings(row)
+    task = TASK.format(
+        note=patient_note(row, include_cc=False),
+        complaints=complaints,
+        count=len(entries),
+        findings_task=_FINDINGS_TASK.format(findings="; ".join(f"[F{i}] {f}" for i, f in enumerate(findings, 1)))
+        if findings else "",
+        findings_schema=_FINDINGS_SCHEMA.replace("{{", "{").replace("}}", "}") if findings else "",
+    )
     return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": task}]
 
 
@@ -313,10 +369,7 @@ def _finding(rule: str, entry: str, why: str, level: str = "moderate") -> dict[s
     }
 
 
-_ABNORMAL = re.compile(r"\b(high|low|raised|very|overweight|obese)\b", re.IGNORECASE)
-
-
-def parse_answer(text: str, entries: list[str], note: str = "") -> list[dict[str, Any]] | None:
+def parse_answer(text: str, entries: list[str], readings: list[str] = ()) -> list[dict[str, Any]] | None:
     """Alerts from the model's decisions; None when the answer is unusable (the caller then retries or falls back)."""
     data = _first_json(text)
     if not isinstance(data, Mapping) or not isinstance(data.get("complaints"), list):
@@ -347,9 +400,11 @@ def parse_answer(text: str, entries: list[str], note: str = "") -> list[dict[str
             if any(v not in _CHOICES[k] for k, v in values.items()):
                 return None
             problem = str(item.get("problem") or "").strip()
+            if values["possible"] == "no":
+                found.append(("demo", "CC.demo", problem or f"'{entry}' cannot happen in this patient."))
             if values["duration"] == "missing":
                 found.append(("duration", "CC.3", None))
-            elif values["believable"] == "no":
+            elif values["believable"] == "no" and values["possible"] == "yes":  # moot for an impossible complaint
                 found.append(("time", "CC.time", problem or f"The duration written for '{entry}' is not believable."))
             if values["severity"] == "missing":
                 found.append(("severity", "CC.2", None))
@@ -360,33 +415,27 @@ def parse_answer(text: str, entries: list[str], note: str = "") -> list[dict[str
         if found:
             flagged.add(cid)
         problems += [(key, rule, entry, why) for key, rule, why in found]
-    for group, default_rule in (("case", None), ("other", "CC.other")):
-        for item in data.get(group) or []:
-            if not isinstance(item, Mapping):
-                continue
-            kind = str(item.get("kind", "")).strip().casefold()
-            rule = default_rule or {"impossible_for_patient": "CC.demo", "finding_not_reflected": "CC.hs"}.get(kind)
-            reason = str(item.get("reason", "")).strip()
-            named = [str(i) for i in (item.get("ids") or []) if str(i) in by_id]
-            # Case and "other" problems restate an alert already given when they point at a non-medical entry ("the
-            # name and age are listed as complaints") or, for "other", at an entry that already has an alert.
-            # A complaint impossible for this patient is the more specific alert, so it is kept even when the model
-            # also called that entry unclear (the "not a clinical complaint" alert for it is dropped below).
-            skip = flagged if rule == "CC.other" else set() if rule == "CC.demo" else unclear
-            ids = [cid for cid in named if cid not in skip]
-            if not rule or not reason or (named and not ids):
-                continue
-            # "A finding no complaint mentions" needs an abnormal finding in the note; with none it restated another
-            # alert ("Pain for 3 days" got side-missing plus this, Dec 2026).
-            if rule == "CC.hs" and not _ABNORMAL.search(note):
-                continue
-            if rule == "CC.hs" and not ids:
-                problems.append((rule, rule, "; ".join(by_id.values()), reason))  # about the case, not one line
-                continue
-            problems += [(rule, rule, by_id[cid], reason) for cid in ids]
-    # A complaint impossible for the patient makes its duration moot ("pregnancy for two days" in a man is one alert).
-    impossible = {entry for _key, rule, entry, _why in problems if rule == "CC.demo"}
-    problems = [p for p in problems if not (p[1] in {"CC.time", "CC.1"} and p[2] in impossible)]
+    hs_missed: list[str] = []
+    # A2b: each abnormal reading the code listed, answered with the complaint that describes it. Only "none" (or an
+    # answer naming no real, clear complaint) raises an alert; a reading the model skipped raises none.
+    clear_ids = set(by_id) - unclear
+    for item in data.get("findings") or []:
+        if not isinstance(item, Mapping):
+            continue
+        fid = str(item.get("id", ""))
+        index = int(fid[1:]) - 1 if re.fullmatch(r"F\d+", fid) else -1
+        if 0 <= index < len(readings) and str(item.get("described_by", "")).strip() not in clear_ids:
+            hs_missed.append(readings[index])
+    problems += [("hs", "CC.hs", reading, None) for reading in hs_missed]
+    # "Other" must be something not reported above. On an entry that already has an alert, on a non-medical entry, or
+    # next to an unexplained reading (the model restated "very low SpO2 but only a cough") it repeated an alert.
+    for item in data.get("other") or []:
+        if not isinstance(item, Mapping) or hs_missed:
+            continue
+        reason = str(item.get("reason", "")).strip()
+        ids = [str(i) for i in (item.get("ids") or []) if str(i) in by_id and str(i) not in flagged | unclear]
+        if reason:
+            problems += [("CC.other", "CC.other", by_id[cid], reason) for cid in ids]
     return _merge(problems)
 
 
@@ -396,6 +445,7 @@ _TEMPLATES = {
     "severity": "Severity is not written for {entries}; it decides how urgent care is.",
     "site": "Where the symptom is, is not written for {entries}.",
     "side": "Which side (left, right or both) is not written for {entries}.",
+    "hs": "Recorded today but no complaint describes it: {entries}.",
 }
 
 
@@ -423,11 +473,11 @@ def audit_complaints(provider: Any, row: Mapping[str, Any]) -> dict[str, Any] | 
     if not entries:
         return {"findings": [], "patient_note": patient_note(row)}
     messages = build_messages(row)
-    note = patient_note(row, include_cc=False)
-    budget = min(1600, 220 + 90 * len(entries))
+    readings = abnormal_findings(row)
+    budget = min(1600, 220 + 90 * len(entries) + 20 * len(readings))
     for _attempt in range(2):
         text = provider.review(messages, budget, prefix=_PREFIX, stop=_STOP)
-        findings = parse_answer(text, entries, note)
+        findings = parse_answer(text, entries, readings)
         if findings is not None:
             return {"findings": findings, "patient_note": patient_note(row), "raw": text}
     return None
