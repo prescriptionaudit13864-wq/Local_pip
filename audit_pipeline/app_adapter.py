@@ -144,11 +144,20 @@ def _canonical_term_value(item: Mapping[str, Any], term: str) -> str:
             detail = _s(item.get("detail", ""))
             return f"Abnormal: {detail}" if detail else "Abnormal"
 
+    # A unit the doctor already typed is kept ("38.5 C" stayed "38.5 C F" before, read as Fahrenheit).
     if key in {"temperature", "temp"} and value:
-        return f"{value} {unit or 'F'}"
+        if re.search(r"[a-z°]", value, re.IGNORECASE):
+            return value
+        return f"{value} {unit or ('C' if _is_celsius(value) else 'F')}"
     if key in {"pulse", "pulse rate"} and value:
-        return f"{value} {unit or 'bpm'}"
+        return value if re.search(r"[a-z/]", value, re.IGNORECASE) else f"{value} {unit or 'bpm'}"
     return value
+
+
+def _is_celsius(value: str) -> bool:
+    """A bare number up to 45 is a temperature in Celsius (no body temperature in Fahrenheit is that low)."""
+    m = re.match(r"\s*(\d+(?:\.\d+)?)", value)
+    return bool(m and float(m[1]) <= 45)
 
 
 def _terms(items: Any, *, style: str) -> list[str]:
