@@ -68,7 +68,8 @@ only once a diagnosis is written. No named diseases or tests in the prompt.
 | Version | Tuned runs right | Held-out runs right | Live suite | Prompt tokens | Median time |
 |---|---|---|---|---|---|
 | First draft, with a "region's usual test" question | 9/36 | - | - | 585 | 1.5 s |
-| **Current** | 24/36 | **39/42** | 19 / 2 / 2 (unchanged) | 478 | 0.8 s |
+| Without the side question | 24/36 | 39/42 | 19 / 2 / 2 (unchanged) | 478 | 0.8 s |
+| **Current: side question, repeat asked before justified** | 30/36 | **36/42** | 19 / 2 / 3 (the investigation miss is now caught) | 541 | 1.1 s |
 
 With the diagnosis "Suspected dengue fever" written, the re-check flags both the chest X-ray and the missing NS1
 test; before a diagnosis is written it flags neither (issue 6).
@@ -76,8 +77,10 @@ test; before a diagnosis is written it flags neither (issue 6).
 | # | Issue | Evidence | Training data needed |
 |---|---|---|---|
 | 6 | **The region's usual test (Inv.demo.2).** Asked as a principle ("the test usually done in Bangladesh for the illness the complaints suggest"), the model read it as "any standard workup" and suggested urine tests, chest X-rays and ultrasounds in 11 of 12 cases. Removed from the prompt. | First draft, tuned 9/36. | Complaints with and without the region's expected test (fever in the first days, a long cough), labelled by the clinic. |
-| 7 | **Justification threshold (Inv.relevance).** The model is more lenient than the clinic and not consistent: it accepts a chest X-ray for fever and headache and a CBC for headache with anemia recorded absent, yet rejects Hb% for weakness with anemia absent, and calls a lipid profile unjustified in a patient with hypertension. | Tuned: chest X-ray, CBC, lipid profile 0/3; held-out Hb% 0/3. | Test orders with the clinic's justified / not justified label and its reason (finding, monitoring of a known disease, screening). |
+| 7 | **Justification threshold (Inv.relevance).** The model is more lenient than the clinic and not consistent: it accepts a chest X-ray for fever and headache and a CBC for headache with anemia recorded absent, yet rejects Hb% for weakness with anemia absent, and calls a lipid profile unjustified in a patient with hypertension. An MRI of the knee is "not indicated" for "Knee pain for 3 days" but justified for "Left knee pain for 3 days" (3/3 each): writing the side changes the verdict. | Tuned: chest X-ray, CBC, lipid profile 0/3; held-out Hb% 0/3. | Test orders with the clinic's justified / not justified label and its reason (finding, monitoring of a known disease, screening). |
 | 8 | **Unfamiliar test abbreviations.** "CBX" is accepted as a valid test name, while "S. createnine" and "Xyz test" are caught. | Tuned CBX 0/3. | Local test names, abbreviations and common misspellings, labelled recognizable or not. |
+| 14 | **Side of a test (Inv.side).** Clinic change (Dec 2026, from the pilot): a test of a body part people have more than one of must make the side clear, from the test or the note, even when the complaint already got a side alert. It works when the test names the part ("MRI KNEE" with "Knee pain": alert; with "Left knee pain": none, 3/3 each). It fails when the test does not name the part: "Slit lamp examination" got a side alert with "Right eye redness" and none with "Eye redness" (3/3 each, inverted). | Direct test, Dec 2026. | Tests of paired organs that do and do not name the organ, with and without the side in the complaint. |
+| 15 | **How long a test result stays valid (Inv.followup.redundant).** The model has no stable sense of a result's validity period: with one question order it missed an HbA1c repeated after 14 days, with the other it flagged an HbA1c repeated after 88 days (when it is due again). | Held-out, both orders 0/3 on one of the two cases. | Repeated tests with the interval since the last result, labelled redundant or due, per test type. |
 | 9 | **Answer format.** The model sometimes writes one test as two objects; the code now merges them. Not a training target. | Pap smear case before the fix. | - |
 
 ## Next sections

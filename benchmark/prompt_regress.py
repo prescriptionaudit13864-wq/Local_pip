@@ -97,7 +97,7 @@ INV = [
     (R("55", "M", Chief_Complaint="Frequent urination for 2 months", Investigation="HbA1c, Fasting blood sugar", Diagnosis="Type 2 diabetes mellitus"), set()),
     (R("35", "M", Chief_Complaint="Burning micturition for 3 days", Investigation="Urine R/E", Diagnosis="Acute cystitis"), set()),
     (R("30", "F", Chief_Complaint="Cough for 3 days", Investigation="CBX"), {"Inv.term.unrecognized"}),
-    (R("40", "M", Chief_Complaint="Lower abdominal pain for 1 week", Investigation="Pap smear"), {"Inv.demo.1"}),
+    (R("40", "M", Chief_Complaint="Lower abdominal pain for 1 week", Investigation="Pap smear"), {"Inv.demo"}),
     (R("28", "F", Chief_Complaint="Headache for 2 days", On_Examination="Anemia (Absent)", Investigation="CBC"), {"Inv.relevance"}),
     (R("30", "M", Chief_Complaint="Fever for 7 days", Investigation="CBC", Diagnosis="Suspected typhoid fever"), {"Inv.dx"}),
     (R("45", "M", Chief_Complaint="Cough for 4 weeks", Investigation="CBC"), set()),  # regional test not asked (finding)
@@ -112,7 +112,7 @@ HELDOUT_INV = [
     (R("35", "F", Chief_Complaint="Weight gain for 3 months\nTiredness for 3 months", Investigation="Thyroid function test"), set()),
     (R("50", "M", Chief_Complaint="Left knee pain for 2 weeks", Investigation="X-ray left knee"), set()),
     (R("30", "F", Chief_Complaint="Burning micturition for 3 days", Investigation="X-ray chest"), {"Inv.relevance"}),
-    (R("30", "F", Chief_Complaint="Infertility for 2 years", Investigation="Semen analysis"), {"Inv.demo.1"}),
+    (R("30", "F", Chief_Complaint="Infertility for 2 years", Investigation="Semen analysis"), {"Inv.demo"}),
     (R("50", "M", Chief_Complaint="Leg swelling for 1 week", Investigation="S. createnine"), {"Inv.term.unrecognized"}),
     (R("30", "M", Chief_Complaint="Cough for 3 days", Investigation="Xyz test"), {"Inv.term.unrecognized"}),
     (R("25", "M", Chief_Complaint="Fever with chills for 4 days", Investigation="CBC", Diagnosis="Suspected malaria"), {"Inv.dx"}),

@@ -44,10 +44,12 @@ def ids_in(value: Any, known: Mapping[str, str]) -> list[str]:
 
 
 def merge(
-    problems: list[Problem], *, section: str, rules: Mapping[str, str], templates: Mapping[str, str], high: set[str]
+    problems: list[Problem], *, section: str, rules: Mapping[str, str], templates: Mapping[str, str], high: set[str],
+    titles: Mapping[str, str] | None = None,
 ) -> list[dict[str, Any]]:
     """One alert per kind of problem, naming every entry it applies to (in the doctor's order). A kind with a
-    template gets that fixed wording; otherwise the model's sentences are joined."""
+    template gets that fixed wording; otherwise the model's sentences are joined. `titles` names a kind whose rule id
+    the app has no title for (the app falls back to rule_name)."""
     groups: dict[str, dict[str, list[str]]] = {}
     for kind, entry, why in problems:
         g = groups.setdefault(kind, {"entries": [], "whys": []})
@@ -62,7 +64,7 @@ def merge(
         out.append({
             "section": section,
             "rule_id": rules[kind],
-            "rule_name": rules[kind],
+            "rule_name": (titles or {}).get(kind, rules[kind]),  # the app shows it when it has no title for the id
             "why": why,
             "evidence": " | ".join(g["entries"]),
             "concern_level": "high" if kind in high else "moderate",

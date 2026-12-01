@@ -4,8 +4,9 @@ The note holds the case so far (complaints, screening, examination, history, tod
 diagnosis) and the patient's earlier visits of the last 90 days (tests, results, diagnosis). The tests ordered today
 are listed apart from it with ids. The model judges each test in order (C1-C4), then the case as a whole (C5); code
 maps its words to the protocol's rule ids (configs/protocol.yaml "Inv") and merges alerts of one kind into one.
-  C1 not a recognizable test -> Inv.term.unrecognized    C2 cannot apply to this patient -> Inv.demo.1
-  C3 nothing in the case justifies it -> Inv.relevance    C4 repeats a still-valid earlier test -> Inv.followup.redundant
+  C1 not a recognizable test -> Inv.term.unrecognized    C2 cannot apply to this patient -> Inv.demo
+  C2 side of a paired body part not clear from the test or the note -> Inv.side
+  C3 repeats a still-valid earlier test -> Inv.followup.redundant    C4 nothing in the case justifies it -> Inv.relevance
   C5 no test to confirm a diagnosis written as not yet certain -> Inv.dx
 Not asked: the region's usual test (Inv.demo.2); without named diseases the model read it as any standard workup
 (docs/prompt_findings.md).
@@ -37,17 +38,19 @@ C1  "term": judge the name exactly as written, not the test it may have been mea
     and term.
 C2  "suits_patient": can this test apply to this patient's sex and age? "no" only when it cannot (a test of an
     organ the patient does not have).
-C3  "justified": does something in the case so far (a complaint, finding, history, result or diagnosis) give a
+    "side": for a test of a body part people have more than one of, which one must be clear, from the test itself
+    or from the note: "written", "missing", or "not_needed" for anything else.
+{repeat_task}C4  "justified": does something in the case so far (a complaint, finding, history, result or diagnosis) give a
     reason for this test? Clinic standard: not justified only to confirm a finding recorded as normal or absent, or
     only to be thorough; monitoring a known disease and testing for what the complaints suggest are justified.
-{repeat_task}
+
 {missing_task}
 Write "reason" (one short sentence) only when "suits_patient" or "justified" is "no"{repeat_reason}.
 Answer with JSON only:
-{{"tests": [{{"id": "T1", "term": "valid|invalid", "suits_patient": "yes|no", "justified": "yes|no",{repeat_schema} "reason": ""}}, {{"id": "T2", "term": "invalid"}}, ... one for each of the {count} tests],{missing_schema}
+{{"tests": [{{"id": "T1", "term": "valid|invalid", "suits_patient": "yes|no", "side": "written|missing|not_needed",{repeat_schema} "justified": "yes|no", "reason": ""}}, {{"id": "T2", "term": "invalid"}}, ... one for each of the {count} tests],{missing_schema}
  "end": true}}"""
 
-_REPEAT_TASK = """C4  "repeat": "yes" if the same test was done or ordered at an earlier visit above, its result is still recent
+_REPEAT_TASK = """C3  "repeat": "yes" if the same test was done or ordered at an earlier visit above, its result is still recent
     enough to use for this problem, and nothing today says why it is repeated; otherwise "no".
 """
 
@@ -60,12 +63,15 @@ _MISSING_SCHEMA = '\n "missing": [{"test": "test name", "reason": "one short sen
 
 _PREFIX = '{"tests": ['
 _RULES = {
-    "term": "Inv.term.unrecognized", "demo": "Inv.demo.1", "relevance": "Inv.relevance",
+    "term": "Inv.term.unrecognized", "demo": "Inv.demo", "side": "Inv.side", "relevance": "Inv.relevance",
     "repeat": "Inv.followup.redundant", "confirm": "Inv.dx",
 }
 _TEMPLATES = {
     "term": "Not a recognizable test name; please check the spelling: {entries}.",
+    "side": "Which side (left, right or both) is not written for {entries}.",
 }
+# Rule ids the protocol has no matching rule for get a plain title (Inv.demo.1 means "a test is missing").
+_TITLES = {"demo": "Test does not suit this patient", "side": "Which side is not written"}
 
 
 def test_entries(row: Mapping[str, Any]) -> list[str]:
@@ -106,7 +112,7 @@ def parse_answer(text: str, entries: list[str], with_prior: bool) -> list[dict[s
             decided.setdefault(str(item["id"]), {}).update({k: v for k, v in item.items() if v not in ("", None)})
     if set(decided) != set(by_id):
         return None  # a test was skipped: not a complete check
-    choices = {"suits_patient": {"yes", "no"}, "justified": {"yes", "no"}}
+    choices = {"suits_patient": {"yes", "no"}, "side": {"written", "missing", "not_needed"}, "justified": {"yes", "no"}}
     if with_prior:
         choices["repeat"] = {"yes", "no"}
     problems: list[Problem] = []
@@ -122,6 +128,8 @@ def parse_answer(text: str, entries: list[str], with_prior: bool) -> list[dict[s
         if any(value not in choices[k] for k, value in v.items()):
             return None
         reason = str(item.get("reason") or "").strip()
+        if v["side"] == "missing" and v["suits_patient"] == "yes":
+            problems.append(("side", entry, None))
         if v["suits_patient"] == "no":
             problems.append(("demo", entry, reason or f"'{entry}' does not apply to this patient."))
         elif v.get("repeat") == "yes":
@@ -136,7 +144,7 @@ def parse_answer(text: str, entries: list[str], with_prior: bool) -> list[dict[s
         reason = str(item.get("reason", "")).strip()
         if test and reason and test.casefold() not in ordered:
             problems.append(("confirm", test, reason))
-    return merge(problems, section="Inv", rules=_RULES, templates=_TEMPLATES, high={"demo"})
+    return merge(problems, section="Inv", rules=_RULES, templates=_TEMPLATES, high={"demo"}, titles=_TITLES)
 
 
 def audit_investigations(provider: Any, row: Mapping[str, Any]) -> dict[str, Any] | None:
