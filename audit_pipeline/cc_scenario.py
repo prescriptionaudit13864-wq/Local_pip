@@ -27,26 +27,26 @@ CHIEF COMPLAINTS, one case (ids in brackets):
 
 Judge each complaint as an experienced clinician, using your own medical knowledge; where a question states this
 clinic's standard (from its physicians), follow it even if general practice would ask for more or less.
-For EACH complaint id, in order:
-A1  "term": judge the entry exactly as written, without guessing what it may mean. "valid" if it states a
+For EACH complaint id, in order, first write the facts, then decide:
+A1  "known_as": the complaint as a standard medical term, judged exactly as written, or "unknown" if it is not a
+    recognizable medical term or abbreviation in any language (do not guess what was meant). "term": "valid" for a
     symptom, a health concern, a bodily state the patient comes in with, or another reason for the visit (also a
-    visit for follow up, paperwork or test results), in any
-    wording, language or common medical shorthand, even one that cannot happen in this patient (A2 judges that).
-    "invalid" if it is a name, a number, a word that is not a recognizable medical term or abbreviation, or not a
-    health matter; for such an entry write only its id and term.
-A2  "possible": can this complaint occur in this patient's body, given sex and age? "no" for a symptom of an organ
-    this patient does not have. Unusual is still "yes".
-A3  "duration": clinic standard: every symptom has its own duration in its own entry. Read only this entry's text:
-    a duration in another entry does not count. "written", "missing", or "not_needed" for a visit that is not about a symptom.
-    "believable": could this symptom really have lasted as long as written? Clinic standard: a duration far longer
-    than this symptom usually lasts is usually a typing error and is answered "no". "n/a" if not written.
-A4  "severity": clinic standard: asked ONLY for a symptom where how bad it is decides whether the patient needs
-    emergency care today, and not for a symptom present for weeks; never for ordinary complaints. "written" or
-    "missing" for the first kind; "not_needed" for everything else.
-A5  "site": naming the body part or region is enough, also when the symptom's own name contains it. "written", "missing", or "not_needed" for a symptom of the
-    whole body or of one organ.
-    "side": clinic standard: for a body part people have more than one of, which one must be written: "written"
-    (left, right, both, or which one) or "missing". "not_needed" for anything else.
+    visit for follow up, paperwork or test results); "invalid" for a name, a number, an unknown word or something
+    that is not a health matter. For an invalid entry write only its id, known_as and term.
+A2  "part": the body part or organ the complaint is in, also when the symptom's own name contains it; "whole body"
+    for a symptom of the whole body; "none" for a visit that is not about a symptom; "not written" for a pain,
+    swelling, rash or discharge whose place is not said. "possible": can this complaint occur in this patient,
+    given sex, age and that part? "no" only when the patient does not have that part. Unusual is still "yes".
+    "paired": do people have more than one of that part, "yes" or "no". "one_sided": when paired, can this symptom be
+    in just one of them, "yes" or "no"; "n/a" when not paired. "side": when paired and one-sided, the side written in this entry ("left",
+    "right", "both" or which one), or "missing"; otherwise "not_needed".
+A3  "duration_text": the duration or onset written in THIS entry only, or "none" (clinic standard: a duration in
+    another entry does not count). "duration": "written", "missing", or "not_needed" for a visit that is not about
+    a symptom. "believable": could this symptom really have lasted that long? Clinic standard: a duration far longer
+    than this symptom usually lasts is usually a typing error: "no". "n/a" if none is written.
+A4  "urgent": clinic standard: could how bad this symptom is decide whether the patient needs emergency care today?
+    "no" for ordinary complaints and for any symptom present for weeks. "severity": when urgent, "written" if the
+    entry says how bad, otherwise "missing"; "not_needed" when not urgent.
 
 Then for the case as a whole. A complaint that today's readings do not confirm is not a problem.
 {findings_task}{values_task}A6  "other": a specific problem with the complaints that would change care and is not reported above. Usually
@@ -54,15 +54,15 @@ Then for the case as a whole. A complaint that today's readings do not confirm i
 
 Write "problem" (one short sentence) only when "possible" or "believable" is "no".
 Answer with JSON only:
-{{"complaints": [{{"id": "CC1", "term": "valid|invalid", "possible": "yes|no", "duration": "written|missing|not_needed", "believable": "yes|no|n/a", "severity": "written|missing|not_needed", "site": "written|missing|not_needed", "side": "written|missing|not_needed", "problem": ""}}, {{"id": "CC2", "term": "invalid"}}, ... one for each of the {count} complaints],{findings_schema}{values_schema}
+{{"complaints": [{{"id": "CC1", "known_as": "", "term": "valid|invalid", "part": "", "possible": "yes|no", "paired": "yes|no", "one_sided": "yes|no|n/a", "side": "left|right|both|...|missing|not_needed", "duration_text": "", "duration": "written|missing|not_needed", "believable": "yes|no|n/a", "urgent": "yes|no", "severity": "written|missing|not_needed", "problem": ""}}, {{"id": "CC2", "known_as": "unknown", "term": "invalid"}}, ... one for each of the {count} complaints],{findings_schema}{values_schema}
  "other": [{{"ids": ["CC1"], "reason": "one short sentence"}}],
  "end": true}}"""
 
-_FINDINGS_TASK = """A7  ABNORMAL READINGS today: {findings}. Clinic standard: each is written as a complaint the patient
-    feels from it, or from what usually comes with it; an illness that could cause it is not enough. For each
-    reading, the id of that complaint, or "none".
+_FINDINGS_TASK = """A7  ABNORMAL READINGS today: {findings}. For each reading, first "felt_as": the symptom a patient feels from
+    it, or from what usually comes with it; then "described_by": the id of the complaint that states that symptom,
+    or "none". Clinic standard: a complaint about an illness that could cause the reading is not enough.
 """
-_FINDINGS_SCHEMA = '\n "findings": [{"id": "F1", "described_by": "CC1|none"}, ... one for each reading],'
+_FINDINGS_SCHEMA = '\n "findings": [{"id": "F1", "felt_as": "", "described_by": "CC1|none"}, ... one for each reading],'
 _VALUES_TASK = """A8  VALUES no living patient can have: {values}. For each, "typo": "yes" if it is a typing error to
     correct, "no" if it could be a real reading.
 """
@@ -79,11 +79,12 @@ Answer with JSON only:
 _PREFIX = '{"complaints": ['
 _CHOICES = {
     "possible": {"yes", "no"},
+    "paired": {"yes", "no"},
+    "one_sided": {"yes", "no", "n/a", "not_needed"},
     "believable": {"yes", "no", "n/a"},
     "duration": {"written", "missing", "not_needed"},
+    "urgent": {"yes", "no"},
     "severity": {"written", "missing", "not_needed"},
-    "site": {"written", "missing", "not_needed"},
-    "side": {"written", "missing", "not_needed"},
 }
 _RULES = {
     "term": "CC.1", "demo": "CC.demo", "duration": "CC.3", "time": "CC.time", "severity": "CC.2", "site": "CC.4",
@@ -166,9 +167,14 @@ def parse_answer(
             unclear.add(cid)
             problems.append(("term", entry, None))  # A1 stops the other checks for this complaint only
             continue
+        # Each decision follows the facts the model wrote for it (known name; part, paired, side found; the duration
+        # as written; whether severity decides emergency care). A left-out answer raises nothing; an answer outside
+        # the fixed words makes the whole answer unusable.
         v = {k: str(item.get(k, "")).strip().casefold() for k in _CHOICES}
-        if any(value not in _CHOICES[k] for k, value in v.items()):
+        if any(value and value not in _CHOICES[k] for k, value in v.items()) or not v["possible"]:
             return None
+        part = str(item.get("part", "")).strip().casefold()
+        side = str(item.get("side", "")).strip().casefold()
         problem = str(item.get("problem") or "").strip()
         found: list[Problem] = []
         if v["possible"] == "no":
@@ -177,11 +183,11 @@ def parse_answer(
             found.append(("duration", entry, None))
         elif v["believable"] == "no" and v["possible"] == "yes":  # moot for an impossible complaint
             found.append(("time", entry, problem or f"The duration written for '{entry}' is not believable."))
-        if v["severity"] == "missing":
+        if v["severity"] == "missing" and v["urgent"] != "no":
             found.append(("severity", entry, None))
-        if v["site"] == "missing":
+        if part == "not written":
             found.append(("site", entry, None))
-        elif v["side"] == "missing":
+        elif side == "missing" and v["paired"] != "no" and v["one_sided"] != "no":
             found.append(("side", entry, None))
         if found:
             flagged.add(cid)
@@ -226,7 +232,7 @@ def audit_complaints(provider: Any, row: Mapping[str, Any]) -> dict[str, Any] | 
     if not entries:
         return audit_screening_values(provider, row)
     readings, values = abnormal_findings(row), impossible_readings(row)
-    budget = min(1600, 220 + 90 * len(entries) + 20 * (len(readings) + len(values)))
+    budget = min(2400, 260 + 170 * len(entries) + 40 * (len(readings) + len(values)))
     answer = ask(provider, build_task(row), budget, _PREFIX, lambda t: parse_answer(t, entries, readings, values))
     return None if answer is None else {"findings": answer[0], "patient_note": patient_note(row), "raw": answer[1]}
 

@@ -29,7 +29,8 @@ a case counts only when all 3 runs give the expected alerts. All test cases are 
 | Principles, no clinic standard | 17 / 4 / 7 | 39/60 · 39/39 | 24/57 · 30/39 | 752 · 741 |
 | Principles + clinic standard, with named examples | 19 / 2 / 2 | 57/60 · 36/39 | 48/57 · 36/39 | 852 · 701 |
 | **Principles + clinic standard, no named examples ** | 18 / 3 / 3 | 39/60 · 36/39 | 42/57 · 36/39 | 794 · 711 |
-| **No named examples, A1 and A5 reworded (current)** | **19 / 2 / 5** | 36/60 · 36/39 | **39/57 · 36/39** | 865 · 711 |
+| No named examples, A1 and A5 reworded | 19 / 2 / 5 | 36/60 · 36/39 | 39/57 · 36/39 | 865 · 711 |
+| **Facts before each decision (current)** | **20 / 1 / 3** | **54/60** · 36/39 | **54/57** · 36/39 | 982 · 711 |
 
 Finding 1: the list version scored 100% on its own tuned cases but much less on new wordings: lists overfit.
 
@@ -96,9 +97,20 @@ when the test was last done; which entry in the case calls for it; the diagnosis
 score 30 -> 33 of 36, and kept held-out at 39/42. Cost: longer answers, 1.1 -> 1.7 s per check. This is a
 prompting method, not a training target: apply it to every section.
 
+Finding 5 (facts first in the complaint check, Dec 2026): the same method as finding 4. For each complaint the
+model first writes its known name, the body part (or "whole body", "not written"), whether that part is paired,
+whether the symptom can be in just one of them, the side found, the duration as written in that entry, and whether
+how bad it is could decide emergency care; then it decides. With still no named examples, tuned 36 -> 54 of 60,
+held-out 39 -> 54 of 57 (the best of any version, above the version with named examples, 48), live suite 20 caught /
+1 missed / 3 wrong (the knee side and shortness-of-breath severity alerts follow the clinic standard; the live suite
+expects otherwise). Cost: 1.4 -> 1.9 s per check. Fixed: issues 1 (severity for sudden headache and shortness of
+breath), 3 (a symptom of an organ the patient does not have), 13 (everyday statements), 16 (side for midline areas).
+Still open: 11 (fever for 5 months accepted), 12 (a fast pulse with fever flagged as not described), and issue 19.
+
 | # | Issue | Evidence | Training data needed |
 |---|---|---|---|
 | 18 | **Wrong medical reasons.** With the facts written out, the model's stated reasons can be medically wrong while the decision is defensible: colonoscopy "contraindicated in pregnancy due to radiation" (colonoscopy uses no radiation). | Pilot case, Dec 2026. | Reasons reviewed by the clinic's doctors (the "Is this alert right?" feedback in the app). |
+| 19 | **Symptoms of a paired part that can be one-sided or not.** "Sneezing" got a side alert until the model was asked first whether the symptom can be in just one of the pair; then "Runny nose" got one (3/3 in a direct test, not in the next live suite run). Medically one nostril can run alone; whether the clinic wants its side is a clinic threshold. | Direct test and live suite, Dec 2026. | Paired-part symptoms labelled side needed or not by the clinic. |
 
 ## Next sections
 
