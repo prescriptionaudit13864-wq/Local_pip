@@ -31,36 +31,37 @@ TESTS ORDERED TODAY (ids in brackets):
 
 Check whether each test is justified by this patient's case so far, as an experienced clinician in Bangladesh using
 your own medical knowledge; where a question states this clinic's standard, follow it.
-For EACH test id, in order:
-C1  "term": judge the name exactly as written, not the test it may have been meant to be. "valid" for a
-    recognizable lab test, imaging study or procedure, also a common abbreviation or local name. Clinic standard: a
-    likely typo, an unfamiliar abbreviation or meaningless text is "invalid"; for an invalid test write only its id
-    and term.
-C2  "suits_patient": can this test apply to this patient's sex and age? "no" only when it cannot (a test of an
-    organ the patient does not have).
-    "side": for a test of a body part people have more than one of, which one (left, right, both) must be written in
-    the test or in the note; naming the body part is not its side. "written", "missing", or "not_needed" for
-    anything else.
-{repeat_task}C4  "justified": does something in the case so far (a complaint, finding, history, result or diagnosis) give a
-    reason for this test? Clinic standard: not justified only to confirm a finding recorded as normal or absent, or
-    only to be thorough; monitoring a known disease and testing for what the complaints suggest are justified.
+For EACH test id, in order, first write the facts, then decide:
+C1  "known_as": the standard name of the test this entry names exactly as written, or "unknown" if the written
+    name is not one you recognize (do not guess what was meant). "term": "valid" when known, "invalid" when
+    "unknown". Clinic standard: a likely typo, an unfamiliar abbreviation or meaningless text is "invalid"; for an
+    invalid test write only its id, known_as and term.
+C2  "part": the body part this test examines, in one or two words ("none" for a test of the blood, urine or the
+    whole body). "paired": do people have more than one of that part, "yes" or "no".
+    "side": when "paired" is "yes", the side written in the test or in the note ("left", "right", "both" or which
+    one); naming the body part is not its side; "missing" if none is written. "not_needed" when "paired" is "no".
+    "suits_patient": can this test, of that part, apply to this patient's sex and age? "no" only when it cannot.
+{repeat_task}C4  "because": the entry in the case so far (a complaint, finding, history, result or diagnosis) that calls for this
+    test, in a few words, or "nothing". "justified": "yes" or "no". Clinic standard: not justified only to confirm a
+    finding recorded as normal or absent, or only to be thorough; monitoring a known disease and testing for what
+    the complaints suggest are justified.
 
 {missing_task}
 Write "reason" (one short sentence) only when "suits_patient" or "justified" is "no"{repeat_reason}.
 Answer with JSON only:
-{{"tests": [{{"id": "T1", "term": "valid|invalid", "suits_patient": "yes|no", "side": "written|missing|not_needed",{repeat_schema} "justified": "yes|no", "reason": ""}}, {{"id": "T2", "term": "invalid"}}, ... one for each of the {count} tests],{missing_schema}
+{{"tests": [{{"id": "T1", "known_as": "", "term": "valid|invalid", "part": "", "paired": "yes|no", "side": "left|right|both|...|missing|not_needed", "suits_patient": "yes|no",{repeat_schema} "because": "", "justified": "yes|no", "reason": ""}}, {{"id": "T2", "known_as": "unknown", "term": "invalid"}}, ... one for each of the {count} tests],{missing_schema}
  "end": true}}"""
 
-_REPEAT_TASK = """C3  "repeat": "yes" if the same test was done or ordered at an earlier visit above, its result is still recent
-    enough to use for this problem, and nothing today says why it is repeated; otherwise "no".
+_REPEAT_TASK = """C3  "last_done": the date of the same test at an earlier visit above, or "never". "repeat": "yes" if its result
+    is still recent enough to use for this problem and nothing today says why it is repeated; otherwise "no".
 """
 
 _MISSING_TASK = """Then for the case as a whole:
-C5  "missing": clinic standard: only when the doctor wrote a diagnosis as not yet certain and no test ordered today
-    or at an earlier visit can confirm or rule it out: the test that would. Never a test only to be cautious or
-    for a settled diagnosis. Usually none.
+C5  "uncertain": the diagnosis the doctor wrote as not yet certain, or "none". "missing": clinic standard: only for
+    that diagnosis, and only when no test ordered today or at an earlier visit can confirm or rule it out: the test
+    that would. Never a test only to be cautious or for a settled diagnosis. Usually none.
 """
-_MISSING_SCHEMA = '\n "missing": [{"test": "test name", "reason": "one short sentence"}],'
+_MISSING_SCHEMA = '\n "uncertain": "none", "missing": [{"test": "test name", "reason": "one short sentence"}],'
 
 _PREFIX = '{"tests": ['
 _RULES = {
@@ -90,7 +91,7 @@ def build_task(row: Mapping[str, Any]) -> str:
         count=len(entries),
         repeat_task=_REPEAT_TASK if prior else "",
         repeat_reason=' or "repeat" is "yes"' if prior else "",
-        repeat_schema=' "repeat": "yes|no",' if prior else "",
+        repeat_schema=' "last_done": "", "repeat": "yes|no",' if prior else "",
         # C5 needs a diagnosis to judge: before one is written (the usual order) it is not asked.
         missing_task=_MISSING_TASK if str(row.get("Diagnosis", "") or "").strip() else "",
         missing_schema=_MISSING_SCHEMA if str(row.get("Diagnosis", "") or "").strip() else "",
@@ -113,7 +114,7 @@ def parse_answer(text: str, entries: list[str], with_prior: bool) -> list[dict[s
             decided.setdefault(str(item["id"]), {}).update({k: v for k, v in item.items() if v not in ("", None)})
     if set(decided) != set(by_id):
         return None  # a test was skipped: not a complete check
-    choices = {"suits_patient": {"yes", "no"}, "side": {"written", "missing", "not_needed"}, "justified": {"yes", "no"}}
+    choices = {"suits_patient": {"yes", "no"}, "paired": {"yes", "no"}, "justified": {"yes", "no"}}
     if with_prior:
         choices["repeat"] = {"yes", "no"}
     problems: list[Problem] = []
@@ -133,7 +134,11 @@ def parse_answer(text: str, entries: list[str], with_prior: bool) -> list[dict[s
         if not v["suits_patient"]:
             return None  # the first judgement of a valid test is required
         reason = str(item.get("reason") or "").strip()
-        if v["side"] == "missing" and v["suits_patient"] == "yes":
+        # Each decision follows the facts the model wrote for it (part, paired, side found; last done; because).
+        # Asked straight away, it answered "not_needed" for "XR Ear" in a list of tests while knowing the ear is
+        # paired.
+        side = str(item.get("side", "")).strip().casefold()  # the side the model found, or "missing"
+        if side == "missing" and v["paired"] != "no" and v["suits_patient"] == "yes":
             problems.append(("side", entry, None))
         if v["suits_patient"] == "no":
             problems.append(("demo", entry, reason or f"'{entry}' does not apply to this patient."))
@@ -142,7 +147,8 @@ def parse_answer(text: str, entries: list[str], with_prior: bool) -> list[dict[s
         elif v["justified"] == "no":
             problems.append(("relevance", entry, reason or f"Nothing in the case so far explains '{entry}'."))
     ordered = {e.casefold() for e in entries}
-    for item in data.get("missing") or []:
+    uncertain = str(data.get("uncertain", "") or "").strip().casefold()
+    for item in (data.get("missing") or []) if uncertain not in {"none", "no", "n/a"} else []:
         if not isinstance(item, Mapping):
             continue
         test = str(item.get("test", "")).strip()
@@ -159,7 +165,7 @@ def audit_investigations(provider: Any, row: Mapping[str, Any]) -> dict[str, Any
     if not entries:
         return {"findings": [], "patient_note": note}
     with_prior = bool(str(row.get("Prior_Visits", "") or "").strip())
-    answer = ask(provider, build_task(row), min(1600, 220 + 80 * len(entries)), _PREFIX,
+    answer = ask(provider, build_task(row), min(2400, 260 + 140 * len(entries)), _PREFIX,
                  lambda t: parse_answer(t, entries, with_prior))
     return None if answer is None else {"findings": answer[0], "patient_note": note, "raw": answer[1]}
 
