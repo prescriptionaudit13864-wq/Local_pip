@@ -28,9 +28,12 @@ CHIEF COMPLAINTS, one case (ids in brackets):
 Judge each complaint as an experienced clinician, using your own medical knowledge; where a question states this
 clinic's standard (from its physicians), follow it even if general practice would ask for more or less.
 For EACH complaint id, in order:
-A1  "term": "valid" if it states a symptom, a health concern or another reason for the visit, in any wording,
-    language or shorthand, even one that cannot happen in this patient (A2 judges that). "invalid"
-    if it is a name, a number or not a health matter; for such an entry write only its id and term.
+A1  "term": judge the entry exactly as written, without guessing what it may mean. "valid" if it states a
+    symptom, a health concern, a bodily state the patient comes in with, or another reason for the visit (also a
+    visit for follow up, paperwork or test results), in any
+    wording, language or common medical shorthand, even one that cannot happen in this patient (A2 judges that).
+    "invalid" if it is a name, a number, a word that is not a recognizable medical term or abbreviation, or not a
+    health matter; for such an entry write only its id and term.
 A2  "possible": can this complaint occur in this patient's body, given sex and age? "no" for a symptom of an organ
     this patient does not have. Unusual is still "yes".
 A3  "duration": clinic standard: every symptom has its own duration in its own entry. Read only this entry's text:
@@ -40,7 +43,7 @@ A3  "duration": clinic standard: every symptom has its own duration in its own e
 A4  "severity": clinic standard: asked ONLY for a symptom where how bad it is decides whether the patient needs
     emergency care today, and not for a symptom present for weeks; never for ordinary complaints. "written" or
     "missing" for the first kind; "not_needed" for everything else.
-A5  "site": naming the body part or region is enough. "written", "missing", or "not_needed" for a symptom of the
+A5  "site": naming the body part or region is enough, also when the symptom's own name contains it. "written", "missing", or "not_needed" for a symptom of the
     whole body or of one organ.
     "side": clinic standard: for a body part people have more than one of, which one must be written: "written"
     (left, right, both, or which one) or "missing". "not_needed" for anything else.

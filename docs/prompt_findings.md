@@ -28,7 +28,8 @@ a case counts only when all 3 runs give the expected alerts. All test cases are 
 | Lists added one test at a time | 19 / 2 / 3 | 60/60 · 39/39 | 45/57 · 30/39 | 1,154 · 1,048 |
 | Principles, no clinic standard | 17 / 4 / 7 | 39/60 · 39/39 | 24/57 · 30/39 | 752 · 741 |
 | Principles + clinic standard, with named examples | 19 / 2 / 2 | 57/60 · 36/39 | 48/57 · 36/39 | 852 · 701 |
-| **Principles + clinic standard, no named examples (current)** | **18 / 3 / 3** | 39/60 · 36/39 | **42/57 · 36/39** | 794 · 711 |
+| **Principles + clinic standard, no named examples ** | 18 / 3 / 3 | 39/60 · 36/39 | 42/57 · 36/39 | 794 · 711 |
+| **No named examples, A1 and A5 reworded (current)** | **19 / 2 / 5** | 36/60 · 36/39 | **39/57 · 36/39** | 865 · 711 |
 
 Finding 1: the list version scored 100% on its own tuned cases but much less on new wordings: lists overfit.
 
@@ -56,7 +57,7 @@ complaint check's fine-tuning targets.
 | 10 | **How exact a site must be (CC.4).** Without named examples the model asks for a finer place for "abdominal pain", "chest pain" and "sudden headache", though the clinic accepts a named region. | Held-out: four abdominal pain and headache cases 0/3; tuned: chest pain 0/3. | Complaints with a named region (no alert) and with no place at all (alert). |
 | 11 | **Unbelievable duration (CC.time).** The clinic queries a duration far longer than the symptom usually lasts; the model accepts "fever for 5 months" (chronic fever exists). | Tuned: fever for 5 months 0/3. | Short-lived symptoms with durations in months or years, labelled as typing errors. |
 | 12 | **Which complaint accounts for an abnormal reading (CC.hs).** The clinic wants the felt symptom written (fever for a high temperature); the model accepts a complaint whose illness could cause it (cough). | Tuned: cough with 102 F 0/3. | Readings paired with complaints, labelled "written as a symptom" or not. |
-| 13 | **Everyday statements as complaints (CC.1).** "Ate rice for two days" passes as a valid complaint. | Held-out 0/3. | Ordinary activities and statements written in the complaint field. |
+| 13 | **Everyday statements as complaints (CC.1).** "Ate rice for two days" passes as a valid complaint. Fixed in the pilot (Dec 2026) by principle: "judge the entry exactly as written" (a name such as "aNIK" was read as medical shorthand) and "a bodily state the patient comes in with, or a visit for follow up, paperwork or test results, is valid" ("Pregnancy for 3 months" was called non-medical). Everyday statements are still accepted. | Held-out 0/3. | Ordinary activities and statements written in the complaint field. |
 
 ## Investigations (Dec 2026)
 
@@ -81,6 +82,8 @@ test; before a diagnosis is written it flags neither (issue 6).
 | 8 | **Unfamiliar test abbreviations.** "CBX" is accepted as a valid test name, while "S. createnine" and "Xyz test" are caught. | Tuned CBX 0/3. | Local test names, abbreviations and common misspellings, labelled recognizable or not. |
 | 14 | **Side of a test (Inv.side).** Clinic change (Dec 2026, from the pilot): a test of a body part people have more than one of must make the side clear, from the test or the note, even when the complaint already got a side alert. In the pilot the model first read "MRI KNEE" as side "written" (naming the part as its side); stating "naming the body part is not its side" fixed it: "MRI KNEE" with "Knee pain": alert; with "Left knee pain": none (3/3 each). It fails when the test does not name the part: "Slit lamp examination" got a side alert with "Right eye redness" and none with "Eye redness" (3/3 each, inverted). | Direct test, Dec 2026. | Tests of paired organs that do and do not name the organ, with and without the side in the complaint. |
 | 15 | **How long a test result stays valid (Inv.followup.redundant).** The model has no stable sense of a result's validity period: with one question order it missed an HbA1c repeated after 14 days, with the other it flagged an HbA1c repeated after 88 days (when it is due again). | Held-out, both orders 0/3 on one of the two cases. | Repeated tests with the interval since the last result, labelled redundant or due, per test type. |
+| 16 | **Side for areas in the middle of the body (CC.4).** The clinic asks no side for midline areas and single organs. Without naming them, the model asks a side for abdominal, chest and back pain (3/3 each), and for headache in two live suite cases; a principle sentence ("an area in the middle of the body or a single organ has no side") changed nothing. In general medicine the side of abdominal or chest pain does matter, so this is a clinic threshold. | Direct test Dec 2026; live suite 2 wrong alerts. | Complaints about midline areas and single organs (no side needed) next to paired parts (side needed). |
+| 17 | **The complaint check is unstable under small wording changes.** Changing one question (A1: "judge the entry exactly as written") moved other answers: tuned 39 -> 36 of 60, held-out 42 -> 39 of 57, and headache gained a side alert in the live suite, while A1 itself improved. Each fix of one threshold shifts others. | Tuned and held-out runs before and after the A1 change. | Not one issue: the reason to train the thresholds (issues 1, 10-13, 16) instead of prompting them. |
 | 9 | **Answer format.** The model sometimes writes one test as two objects; the code now merges them. Not a training target. | Pap smear case before the fix. | - |
 
 ## Next sections
