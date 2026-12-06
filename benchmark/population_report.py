@@ -1,7 +1,7 @@
 """Summarise the population load test (benchmark.population_load) into one JSON + Markdown tables with 95% CIs.
 
     python -m benchmark.population_report benchmark/results/population
-writes docs/scalability/population_results.json and prints the tables used in docs/scalability/population_study.md.
+writes docs/scalability/population_results.json (or the path given second) and prints the tables used in docs/scalability/population_study.md.
 CIs: cluster bootstrap over prescriptions (1,000 resamples), because the checks of one prescription are correlated.
 """
 
@@ -59,7 +59,7 @@ def main() -> None:
         m["doctors_writing_mean"] = sum(s["end"] - s["start"] for s in ss) / span if span else float("nan")
         m["doctors_writing_max"] = _max_overlap(ss)
         rows.append(m)
-    out = Path("docs/scalability/population_results.json")
+    out = Path(sys.argv[2] if len(sys.argv) > 2 else "docs/scalability/population_results.json")
     out.write_text(json.dumps(rows, indent=1, default=lambda x: None if isinstance(x, float) and math.isnan(x) else x),
                    encoding="utf-8")
     f = lambda x: "—" if x is None or (isinstance(x, float) and math.isnan(x)) else f"{x:.1f}"  # noqa: E731
