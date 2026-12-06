@@ -1,0 +1,319 @@
+openapi: 3.1.0
+info:
+  title: PrescribeX audit API
+  version: "1"
+  description: |
+    The audit server (`python -m audit_pipeline.app_server serve`, port 8765) checks a prescription while the doctor
+    writes it. Plan task T03.1. Code: `audit_pipeline/app_server.py`, alert shape: `audit_pipeline/api_contract.py`.
+    Checked against the running server by `python -m benchmark.api_contract_check`.
+
+    Three checks:
+    - section check: the fine-tuned model (layer 1, fast check) checks the section just written;
+    - clinical review: the base model (layer 2) reviews the same section in the context of the prescription so far;
+    - final check: layer 1 over the whole prescription before it is printed.
+
+    Never block the doctor (plan T03.2). Add `?wait=4` to a check: the server answers within 4 seconds. A check that
+    takes longer answers `202` with a job id and goes on in the background; fetch its answer from
+    `GET /audit/result/{job}` every `retry_after_seconds` until it is not `202`. When the model server is down or does
+    not answer in time, the check answers `503` with `unavailable: true`, never an empty "no problem" result. Saving the
+    prescription does not use this API, so it always works.
+
+    Every check answer has `alerts` in one shape, whichever layer raised them. The model decides every alert; the API
+    only reshapes the model's answer. Older fields (`live_audit.findings`, `review.problems`,
+    `report.errors_by_section`) are still sent for the PrescribeX app and may change without a new API version;
+    other clients should read `alerts` only.
+
+    Patient data: requests contain patient details and stay inside the clinic's network. Pending answers are kept in
+    memory only, for 10 minutes after the check ends.
+servers:
+  - url: http://127.0.0.1:8765
+    description: GPU PC (the PrescribeX app reaches it as /audit-api through its own server)
+paths:
+  /health:
+    get:
+      summary: Is the audit server ready, and which model it uses
+      responses:
+        "200":
+          description: Status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+  /audit/section:
+    post:
+      summary: Section check (layer 1, fast check)
+      parameters: [{ $ref: "#/components/parameters/Wait" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SectionRequest" }
+      responses:
+        "200":
+          description: Check done
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SectionAnswer" }
+        "202": { $ref: "#/components/responses/Pending" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "500": { $ref: "#/components/responses/Failed" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /audit/review:
+    post:
+      summary: Clinical review of one section (layer 2)
+      parameters: [{ $ref: "#/components/parameters/Wait" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReviewRequest" }
+      responses:
+        "200":
+          description: Review done (or switched off, `review.status` = off)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReviewAnswer" }
+        "202": { $ref: "#/components/responses/Pending" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "500": { $ref: "#/components/responses/Failed" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /audit:
+    post:
+      summary: Final check of the whole prescription (layer 1)
+      parameters: [{ $ref: "#/components/parameters/Wait" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FinalRequest" }
+      responses:
+        "200":
+          description: Check done
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FinalAnswer" }
+        "202": { $ref: "#/components/responses/Pending" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "500": { $ref: "#/components/responses/Failed" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /audit/result/{job}:
+    get:
+      summary: The answer of a check that answered 202
+      parameters:
+        - name: job
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[0-9a-f]{32}$" }
+      responses:
+        "200": { description: "The check's answer: same body as the check's own 200" }
+        "202": { $ref: "#/components/responses/Pending" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404":
+          description: Unknown job, or its answer was fetched more than 10 minutes after the check ended
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Failed" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /icd11/search:
+    get:
+      summary: Search the local ICD-11 list (no patient data)
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, default: 12 } }
+      responses:
+        "200":
+          description: Matches
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SearchAnswer" }
+        "500": { $ref: "#/components/responses/Failed" }
+  /investigations/search:
+    get:
+      summary: Search the local investigation list (no patient data)
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, default: 12 } }
+        - { name: category, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Matches
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SearchAnswer" }
+        "500": { $ref: "#/components/responses/Failed" }
+components:
+  parameters:
+    Wait:
+      name: wait
+      in: query
+      required: false
+      description: Longest wait in seconds for this answer (0-30). Without it the request waits until the check ends.
+      schema: { type: number, minimum: 0, maximum: 30, example: 4 }
+  responses:
+    Pending:
+      description: Still checking. Fetch `result_url` after `retry_after_seconds`.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Pending" }
+    Unavailable:
+      description: The model server is down or did not answer in time. The doctor carries on; retry later.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Unavailable" }
+    BadRequest:
+      description: The request is not valid (not JSON, unknown section)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Failed:
+      description: The check failed for another reason
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Alert:
+      type: object
+      required: [id, type, severity, message, reason, evidence, suggestion, section, layer, model_version]
+      properties:
+        id:
+          type: string
+          description: Same id for the same problem on the same entry, so a client can tell a repeated alert from a new one
+        type:
+          type: string
+          description: "Layer 1: the rule id (e.g. Rx.freq.missing). Layer 2: the reviewer's type (e.g. interaction)"
+        severity: { type: string, enum: [critical, review, documentation] }
+        message: { type: string, description: Short title shown to the doctor }
+        reason: { type: string, description: Why it is a problem, in the model's words }
+        evidence: { type: string, description: The entry or text the alert is about }
+        suggestion: { type: string, description: What to change (may be empty) }
+        section: { type: string }
+        layer: { type: string, enum: [fast_check, clinical_review] }
+        model_version: { type: string, description: The model release in docs/model_register.md, e.g. model-v5.0 }
+    Patient:
+      type: object
+      required: [id]
+      properties:
+        id: { type: [string, integer] }
+        serial: { type: string }
+        name: { type: string }
+        gender: { type: string }
+        dob: { type: string }
+        ageValue: { type: [number, string] }
+        ageUnit: { type: string }
+    Visit:
+      type: object
+      description: The prescription so far, in the PrescribeX app's fields (chiefComplaints, pastHistory, diagnosis, investigations, rxList, adviceList, followUps, onExamination, ...)
+      required: [id]
+      properties:
+        id: { type: [string, integer] }
+    Section:
+      type: string
+      enum: [chiefComplaints, pastHistory, investigations, diagnosis, rx, advice]
+    SectionRequest:
+      type: object
+      required: [section, patient, visit]
+      properties:
+        section: { $ref: "#/components/schemas/Section" }
+        revision: { type: integer, description: Counter set by the client, sent back unchanged }
+        patient: { $ref: "#/components/schemas/Patient" }
+        visit: { $ref: "#/components/schemas/Visit" }
+        history: { type: array, items: { $ref: "#/components/schemas/Visit" }, description: Earlier visits of this patient }
+    ReviewRequest:
+      allOf:
+        - { $ref: "#/components/schemas/SectionRequest" }
+        - type: object
+          properties:
+            layer1:
+              type: array
+              items: { type: string }
+              description: The section check's alert reasons, so the review does not repeat them
+    FinalRequest:
+      type: object
+      required: [patient, visit]
+      properties:
+        patient: { $ref: "#/components/schemas/Patient" }
+        visit: { $ref: "#/components/schemas/Visit" }
+        history: { type: array, items: { $ref: "#/components/schemas/Visit" } }
+        live_audits: { type: object, description: The section checks already shown, by section }
+    SectionAnswer:
+      type: object
+      required: [success, api_version, alerts, live_audit]
+      properties:
+        success: { const: true }
+        api_version: { const: "1" }
+        alerts: { type: array, items: { $ref: "#/components/schemas/Alert" } }
+        live_audit:
+          type: object
+          required: [section, status, summary]
+          properties:
+            section: { type: string }
+            revision: { type: [integer, "null"] }
+            status: { type: string, enum: [clear, moderate, critical, error] }
+            summary: { type: string }
+    ReviewAnswer:
+      type: object
+      required: [api_version, alerts, review]
+      properties:
+        success: { const: true }
+        api_version: { const: "1" }
+        section: { type: string }
+        alerts: { type: array, items: { $ref: "#/components/schemas/Alert" } }
+        review:
+          type: object
+          required: [status]
+          properties:
+            status: { type: string, enum: [done, off, unavailable] }
+            revision: { type: [integer, "null"] }
+    FinalAnswer:
+      type: object
+      required: [success, api_version, alerts, report]
+      properties:
+        success: { const: true }
+        api_version: { const: "1" }
+        alerts: { type: array, items: { $ref: "#/components/schemas/Alert" } }
+        report:
+          type: object
+          required: [status]
+          properties:
+            status: { type: string }
+    Pending:
+      type: object
+      required: [success, pending, job, result_url, retry_after_seconds, api_version]
+      properties:
+        success: { const: false }
+        pending: { const: true }
+        job: { type: string, pattern: "^[0-9a-f]{32}$" }
+        result_url: { type: string, pattern: "^/audit/result/[0-9a-f]{32}$" }
+        retry_after_seconds: { type: number }
+        api_version: { const: "1" }
+    Unavailable:
+      type: object
+      required: [success, unavailable, error, api_version]
+      properties:
+        success: { const: false }
+        unavailable: { const: true }
+        error: { type: string }
+        api_version: { const: "1" }
+    Error:
+      type: object
+      required: [success, error]
+      properties:
+        success: { const: false }
+        error: { type: string }
+    Health:
+      type: object
+      required: [ok]
+      properties:
+        ok: { type: boolean }
+        provider: { type: string }
+        model: { type: [string, "null"] }
+        model_version: { type: string }
+        api_version: { const: "1" }
+        error: { type: string }
+    SearchAnswer:
+      type: object
+      required: [success, query, results]
+      properties:
+        success: { const: true }
+        query: { type: string }
+        results: { type: array, items: { type: object } }

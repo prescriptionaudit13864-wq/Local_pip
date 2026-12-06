@@ -1,0 +1,18 @@
+# Never send these to a Docker build (patient data, secrets, large or local-only files)
+.env
+.env.*
+**/.env
+.git
+.venv
+**/node_modules
+**/__pycache__
+*.log
+prescribex-app/backend/data
+prescribex-app/backend/PrescribeX_Database.xlsx
+prescribex-app/dist
+benchmark
+pilot
+docs/*
+!docs/model_register.md
+.claude
+PROJECT_CONTEXT.md

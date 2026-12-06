@@ -1,0 +1,20 @@
+# Audit API for AUDIT_PROVIDER=vllm (plan T04.1). No torch, no GPU: the model runs in the vllm container; this
+# image only renders prompts with the base model's tokenizer and talks to vLLM over HTTP.
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+WORKDIR /app
+
+COPY deploy/docker/requirements-audit.txt /tmp/requirements-audit.txt
+RUN pip install -r /tmp/requirements-audit.txt
+
+# Code and knowledge files only (see .dockerignore: no .env, no patient data, no benchmark results).
+COPY audit_pipeline/ audit_pipeline/
+COPY docs/model_register.md docs/model_register.md
+COPY pyproject.toml ./
+
+RUN useradd --create-home --uid 10001 prescribex && mkdir -p /data && chown prescribex /data
+USER prescribex
+
+EXPOSE 8765
+CMD ["python", "-m", "audit_pipeline.app_server", "serve", "--host", "0.0.0.0", "--port", "8765"]

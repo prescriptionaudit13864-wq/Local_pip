@@ -15,10 +15,12 @@ import argparse
 import json
 import logging
 import os
+import secrets
 import sqlite3
 import sys
 import tempfile
 import threading
+import time
 from collections.abc import Mapping
 from contextlib import nullcontext
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -29,6 +31,7 @@ from urllib.parse import parse_qs, urlparse
 
 from dotenv import load_dotenv
 
+from .api_contract import API_VERSION, add_alerts, model_version
 from .app_adapter import (
     PayloadError,
     build_history_db,
@@ -43,6 +46,7 @@ from .incremental_audit import (
     scope_live_record,
     summarize_live_report,
 )
+from .monitoring import METRICS
 from .investigation_catalog import investigation_categories, load_catalog, search_investigations
 from .orchestrator import AuditOptions, PrescriptionAuditOrchestrator
 from .provider import create_provider
@@ -92,6 +96,9 @@ class AuditService:
         # batches requests from many doctors on the GPU.
         default_slots = 16 if os.getenv("AUDIT_PROVIDER", "").strip().lower() == "vllm" else 2
         self._audit_slots = threading.BoundedSemaphore(max(1, int(os.getenv("AUDIT_CONCURRENCY") or default_slots)))
+        self.inflight = 0          # checks in progress or waiting for a slot (counted in _answer)
+        self.shed_reviews = 0      # second-layer reviews skipped because of overload (AUDIT_SHED_REVIEW_ABOVE)
+        self.inflight_lock = threading.Lock()
         self.icd11 = icd11 or ICD11Terminology()
 
     def search_icd11(self, query: str, limit: int = 12) -> dict[str, Any]:
@@ -141,7 +148,12 @@ class AuditService:
                 "ok": True,
                 "provider": type(self._provider).__name__,
                 "model": model,
+                "model_version": model_version(),
+                "api_version": API_VERSION,
                 "history_dir": self.data_dir or None,
+                "checks_in_progress": self.inflight,
+                "reviews_skipped_busy": self.shed_reviews,
+                "replicas": getattr(self._provider, "replicas", None),
             }
         except Exception as exc:  # noqa: BLE001 - surfaced to the UI as a setup hint
             return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
@@ -281,6 +293,14 @@ class AuditService:
         # second layer for them.
         if _as_case(str(payload.get("section", "")).strip()):
             return {"success": True, "review": {"status": "done", "problems": [], "hidden": []}}
+        # Graceful degradation under overload (docs/scalability/population_study.md): when more than
+        # AUDIT_SHED_REVIEW_ABOVE checks are in progress or waiting, the second layer is skipped for this section so
+        # the fast check keeps answering quickly. The app treats it as "reviewer off" (no "no concern" message); the
+        # final check still reviews the whole prescription. Unset = never skip.
+        shed_above = os.getenv("AUDIT_SHED_REVIEW_ABOVE", "").strip()
+        if shed_above.isdigit() and self.inflight > int(shed_above):
+            self.shed_reviews += 1
+            return {"success": True, "review": {"status": "off", "reason": "busy", "problems": [], "hidden": []}}
         started = perf_counter()
         section = str(payload.get("section", "") or "").strip()
         try:
@@ -480,6 +500,15 @@ def _make_handler(service: AuditService):
             self.end_headers()
             self.wfile.write(body)
 
+        def _send_text(self, status: int, text: str, content_type: str) -> None:
+            body = text.encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
         def do_OPTIONS(self) -> None:  # noqa: N802
             self.send_response(204)
             origin = self._origin_ok()
@@ -493,6 +522,12 @@ def _make_handler(service: AuditService):
             parsed = urlparse(self.path)
             if parsed.path in ("/health", "/api/health"):
                 return self._send(200, service.status())
+            if parsed.path in ("/metrics", "/api/metrics"):        # plan T04.2: Prometheus text, counts only
+                return self._send_text(200, METRICS.prometheus(service), "text/plain; version=0.0.4; charset=utf-8")
+            if parsed.path in ("/status", "/api/status"):          # plan T04.2: one status page for the team
+                return self._send_text(200, METRICS.status_page(service), "text/html; charset=utf-8")
+            if parsed.path.startswith(("/audit/result/", "/api/audit/result/")):
+                return self._send_job(parsed.path.rsplit("/", 1)[-1])
             if parsed.path in ("/icd11/search", "/api/icd11/search"):
                 try:
                     params = parse_qs(parsed.query)
@@ -532,33 +567,146 @@ def _make_handler(service: AuditService):
             try:
                 length = int(self.headers.get("Content-Length", "0"))
                 payload = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
-                result = (
-                    service.audit_section(payload)
-                    if path.endswith("/section")
-                    else service.review_section(payload)
-                    if path.endswith("/review")
-                    else service.audit(payload)
-                )
-                if _result_unavailable(result):
-                    # The pipeline caught the model failure and returned an error result: same short answer as above.
-                    log.warning("[audit unavailable] %s: model server down or too slow", path)
-                    return self._send(503, {"success": False, "unavailable": True, "error": "model unavailable"})
-                self._send(200, result)
-            except PayloadError as exc:
-                self._send(400, {"success": False, "error": str(exc)})
-            except Exception as exc:  # noqa: BLE001 - never leak a traceback to the browser
-                if _model_unavailable(exc):
-                    # Plan T03.2: the model server is down or too slow. 503 + unavailable lets the app show a short
-                    # note while the doctor carries on; never an empty "no concern" result.
-                    log.warning("[audit unavailable] %s", exc)
-                    return self._send(503, {"success": False, "unavailable": True, "error": "model unavailable"})
-                log.exception("[audit failed] %s: %s", type(exc).__name__, exc)
-                self._send(500, {"success": False, "error": f"{type(exc).__name__}: {exc}"})
+            except ValueError as exc:
+                return self._send(400, {"success": False, "error": f"the request body is not JSON: {exc}"})
+            wait = _wait_seconds(self.path)
+            if wait is None:  # no ?wait=: answer when the check is done (benchmarks, scripts)
+                return self._send(*_answer(service, path, payload))
+            # Never block the doctor (plan T03.2): answer within `wait` seconds. A check that takes longer goes on in
+            # the background and the app fetches its answer from GET /audit/result/<job> when it is ready.
+            job_id, job = JOBS.start(lambda: _answer(service, path, payload))
+            if job["done"].wait(wait):
+                JOBS.drop(job_id)
+                return self._send(*job["answer"])
+            self._send(202, _pending(job_id))
+
+        def _send_job(self, job_id: str) -> None:
+            job = JOBS.get(job_id)
+            if job is None:
+                return self._send(404, {"success": False, "error": "unknown or expired check"})
+            if not job["done"].is_set():
+                return self._send(202, _pending(job_id))
+            self._send(*job["answer"])
 
         def log_message(self, fmt: str, *args: Any) -> None:
             log.debug("[bridge] " + fmt, *args)
 
     return Handler
+
+
+def _answer(service: AuditService, path: str, payload: Any) -> tuple[int, dict[str, Any]]:
+    """Runs one check and returns (HTTP status, JSON body). Never raises."""
+    with service.inflight_lock:
+        service.inflight += 1
+    started = perf_counter()
+    status = 500
+    try:
+        status, body = _answer_counted(service, path, payload)
+        return status, body
+    finally:
+        with service.inflight_lock:
+            service.inflight -= 1
+        section = str(payload.get("section", "")) if isinstance(payload, Mapping) else ""
+        METRICS.record(path, section if not path.rstrip("/").endswith("/audit") else "all", status,
+                       perf_counter() - started)
+
+
+def _answer_counted(service: AuditService, path: str, payload: Any) -> tuple[int, dict[str, Any]]:
+    try:
+        result = (
+            service.audit_section(payload)
+            if path.endswith("/section")
+            else service.review_section(payload)
+            if path.endswith("/review")
+            else service.audit(payload)
+        )
+        if _result_unavailable(result):
+            # The pipeline caught the model failure and returned an error result: same short answer as below.
+            log.warning("[audit unavailable] %s: model server down or too slow", path)
+            return 503, _UNAVAILABLE
+        return 200, add_alerts(path, result)
+    except PayloadError as exc:
+        return 400, {"success": False, "error": str(exc)}
+    except Exception as exc:  # noqa: BLE001 - never leak a traceback to the browser
+        if _model_unavailable(exc):
+            # Plan T03.2: the model server is down or too slow. 503 + unavailable lets the app show a short
+            # note while the doctor carries on; never an empty "no concern" result.
+            log.warning("[audit unavailable] %s", exc)
+            return 503, _UNAVAILABLE
+        log.exception("[audit failed] %s: %s", type(exc).__name__, exc)
+        return 500, {"success": False, "error": f"{type(exc).__name__}: {exc}"}
+
+
+_UNAVAILABLE = {"success": False, "unavailable": True, "error": "model unavailable", "api_version": API_VERSION}
+
+
+def _wait_seconds(raw_path: str) -> float | None:
+    """?wait=<seconds> on a check request: the longest the client waits for this answer (capped at 30)."""
+    values = parse_qs(urlparse(raw_path).query).get("wait")
+    if not values:
+        return None
+    try:
+        return min(max(float(values[0]), 0.0), 30.0)
+    except ValueError:
+        return None
+
+
+def _pending(job_id: str) -> dict[str, Any]:
+    return {
+        "success": False,
+        "pending": True,
+        "job": job_id,
+        "result_url": f"/audit/result/{job_id}",
+        "retry_after_seconds": 2,
+        "api_version": API_VERSION,
+    }
+
+
+class _Jobs:
+    """Checks that took longer than the client's wait. Answers stay in memory only (never on disk), for KEEP_SECONDS
+    after they finish; a job id is 128 random bits, so it cannot be guessed."""
+
+    KEEP_SECONDS = 600
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._jobs: dict[str, dict[str, Any]] = {}
+
+    def start(self, work) -> tuple[str, dict[str, Any]]:
+        job_id = secrets.token_hex(16)
+        job: dict[str, Any] = {"done": threading.Event(), "answer": None, "finished": None}
+
+        def run() -> None:
+            try:
+                job["answer"] = work()
+            except Exception as exc:  # noqa: BLE001 - _answer does not raise; this is a last guard
+                job["answer"] = (500, {"success": False, "error": f"{type(exc).__name__}: {exc}"})
+            finally:
+                job["finished"] = time.monotonic()
+                job["done"].set()
+
+        with self._lock:
+            self._prune()
+            self._jobs[job_id] = job
+        threading.Thread(target=run, name=f"check-{job_id[:6]}", daemon=True).start()
+        return job_id, job
+
+    def get(self, job_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            self._prune()
+            return self._jobs.get(job_id)
+
+    def drop(self, job_id: str) -> None:
+        with self._lock:
+            self._jobs.pop(job_id, None)
+
+    def _prune(self) -> None:
+        now = time.monotonic()
+        for key in [k for k, j in self._jobs.items() if j["finished"] and now - j["finished"] > self.KEEP_SECONDS]:
+            del self._jobs[key]
+
+
+JOBS = _Jobs()
 
 
 def _model_unavailable(exc: BaseException) -> bool:

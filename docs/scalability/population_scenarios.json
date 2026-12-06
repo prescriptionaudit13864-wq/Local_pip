@@ -1,0 +1,19 @@
+{
+  "_what": "Peak prescriptions per minute for a doctor population. rate = doctors x active_share x rx_per_day x peak_factor / (clinic_hours x 60). Assumptions to replace with CMED usage data.",
+  "_assumptions": {
+    "active_share": 0.8,
+    "clinic_hours": 10,
+    "low":  {"rx_per_day": 30, "peak_factor": 1.5, "why": "cost model of the pilot plan (30 Rx/doctor/day)"},
+    "mid":  {"rx_per_day": 60, "peak_factor": 1.5, "why": "busy Bangladesh chamber"},
+    "high": {"rx_per_day": 90, "peak_factor": 2.0, "why": "Irving et al., BMJ Open 2017: >90 consultations/day in Bangladesh primary care; evening chamber peak"}
+  },
+  "peak_rx_per_min": {
+    "pilot_30_busy": 7.5,
+    "500_low": 30,
+    "500_mid": 60,
+    "500_high": 120,
+    "1000_low": 60,
+    "1000_mid": 120,
+    "1000_high": 240
+  }
+}

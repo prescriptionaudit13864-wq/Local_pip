@@ -1,0 +1,93 @@
+[
+ {
+  "label": "open_12pm_rep1",
+  "rate": 10.65,
+  "held_out": false,
+  "meas_section_p50": 2.296,
+  "meas_section_p95": 7.0529999999999795,
+  "meas_final_p50": 6.029,
+  "meas_slo10_share": 0.996031746031746,
+  "sim_section_p50": 2.3858630145218287,
+  "sim_section_p95": 7.707403405923225,
+  "sim_final_p50": 5.100841636764352,
+  "sim_slo10_share": 0.9918697502595915
+ },
+ {
+  "label": "open_16pm_rep1",
+  "rate": 17.1,
+  "held_out": true,
+  "meas_section_p50": 2.9595000000000002,
+  "meas_section_p95": 8.222100000000001,
+  "meas_final_p50": 6.101,
+  "meas_slo10_share": 0.9707317073170731,
+  "sim_section_p50": 3.1810185399041613,
+  "sim_section_p95": 9.997208317149374,
+  "sim_final_p50": 5.461649386633598,
+  "sim_slo10_share": 0.9488234827757981
+ },
+ {
+  "label": "open_20pm_rep1",
+  "rate": 19.62,
+  "held_out": false,
+  "meas_section_p50": 3.5180000000000002,
+  "meas_section_p95": 10.2364,
+  "meas_final_p50": 8.042,
+  "meas_slo10_share": 0.9260042283298098,
+  "sim_section_p50": 3.3472240546920973,
+  "sim_section_p95": 10.807610481672734,
+  "sim_final_p50": 6.301600139979496,
+  "sim_slo10_share": 0.9280796344848071
+ },
+ {
+  "label": "open_24pm_rep1",
+  "rate": 20.86,
+  "held_out": true,
+  "meas_section_p50": 3.449,
+  "meas_section_p95": 10.22035,
+  "meas_final_p50": 8.0685,
+  "meas_slo10_share": 0.9146341463414634,
+  "sim_section_p50": 3.3782057803343557,
+  "sim_section_p95": 10.830651558436562,
+  "sim_final_p50": 6.168698161114745,
+  "sim_slo10_share": 0.9255752639430722
+ },
+ {
+  "label": "open_28pm_rep1",
+  "rate": 31.23,
+  "held_out": false,
+  "meas_section_p50": 10.569999999999999,
+  "meas_section_p95": 21.2642,
+  "meas_final_p50": 14.481,
+  "meas_slo10_share": 0.4485981308411215,
+  "sim_section_p50": 13.93484412463487,
+  "sim_section_p95": 28.421313038795848,
+  "sim_final_p50": 12.58811541517277,
+  "sim_slo10_share": 0.4050354006604671
+ },
+ {
+  "label": "open_4pm_rep1",
+  "rate": 4.32,
+  "held_out": false,
+  "meas_section_p50": 2.034,
+  "meas_section_p95": 6.074700000000001,
+  "meas_final_p50": 3.834,
+  "meas_slo10_share": 1.0,
+  "sim_section_p50": 2.0933241316365505,
+  "sim_section_p95": 6.300784473270524,
+  "sim_final_p50": 4.001551777260474,
+  "sim_slo10_share": 1.0
+ },
+ {
+  "label": "open_8pm_rep1",
+  "rate": 7.44,
+  "held_out": true,
+  "meas_section_p50": 2.231,
+  "meas_section_p95": 6.67725,
+  "meas_final_p50": 4.038,
+  "meas_slo10_share": 1.0,
+  "sim_section_p50": 2.363915722234897,
+  "sim_section_p95": 7.322489608830782,
+  "sim_final_p50": 4.684799239853641,
+  "sim_slo10_share": 0.9980769230769231
+ }
+]

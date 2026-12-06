@@ -1051,8 +1051,13 @@ class LocalChatProvider:
             findings = _one_choice_alert_per_medicines(findings, fields)
         for item, answer in zip(verify, verify_replies, strict=False):
             log_lines.append(f"verify {item.get('rule_id')}: {answer.strip()}")
-        if log_lines:
+        # The model's answers quote medicines and diagnoses: clinical content, never in the log by default (plan
+        # T04.2, logs without patient data). AUDIT_LOG_CONTENT=1 writes them for debugging on synthetic cases only.
+        if log_lines and os.getenv("AUDIT_LOG_CONTENT", "").strip() == "1":
             log.info("[local] %s questions: %s", section, " | ".join(line.replace("\n", " ")[:160] for line in log_lines))
+        elif log_lines:
+            log.info("[local] %s questions: %d answers (text not logged; AUDIT_LOG_CONTENT=1 to show)", section,
+                     len(log_lines))
         return {**result, "findings": findings}
 
     def _answer_questions(self, questions: list[str], max_tokens: int = _QUESTION_TOKENS) -> list[str]:

@@ -598,28 +598,45 @@ const auditFindingLabel = (finding = {}) => {
   return raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : 'Clinical issue';
 };
 
-// Never block the doctor (plan T03.2): every model check has a time limit. Checks run in the background and saving,
-// moving on and printing never wait for them; when the model is slow or down the doctor sees a short note and a Retry,
-// and their work is already saved. Limits: worst case measured with 30 doctors at once was 17 s for a section
-// (both checks) and 39 s for the final check (docs/scalability/), so these leave room before giving up.
+// Never block the doctor (plan T03.2): the audit server answers every check within CHECK_WAIT_SECONDS. A check that
+// takes longer comes back as "pending" and goes on in the background; the app fetches its answer when it is ready
+// and shows it then. Checks run in the background and saving, moving on and printing never wait for them; when the
+// model is slow or down the doctor sees a short note and a Retry, and their work is already saved. The overall
+// limits: worst case measured with 30 doctors at once was 17 s for a section (both checks) and 39 s for the final
+// check (docs/scalability/), so these leave room before giving up.
+const CHECK_WAIT_SECONDS = 4;
 const CHECK_TIME_LIMIT_MS = { section: 45000, review: 60000, final: 120000 };
 const CHECK_UNAVAILABLE = 'The check is not available right now. Your work is saved; you can keep writing.';
 const CHECK_TOO_SLOW = 'The check is taking too long. Your work is saved; you can keep writing or retry.';
 
-const callChecker = async (path, payload, limitMs) => {
+// One request to the audit server; no single request waits more than 20 s (the server answers within 4 s).
+const fetchCheck = async (url, options) => {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), limitMs);
-  let res, text;
+  const timer = setTimeout(() => controller.abort(), 20000);
   try {
-    res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: controller.signal });
-    text = await res.text();
+    const res = await fetch(url, { ...options, signal: controller.signal });
+    const text = await res.text();
+    let json = null;
+    try { json = JSON.parse(text); } catch { /* proxy error page: the audit server is down */ }
+    return { res, json };
   } catch {
     throw new Error(controller.signal.aborted ? CHECK_TOO_SLOW : CHECK_UNAVAILABLE);
   } finally {
     clearTimeout(timer);
   }
-  let json = null;
-  try { json = JSON.parse(text); } catch { /* proxy error page: the audit server is down */ }
+};
+
+const callChecker = async (path, payload, limitMs) => {
+  const deadline = Date.now() + limitMs;
+  let { res, json } = await fetchCheck(`${path}?wait=${CHECK_WAIT_SECONDS}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+  });
+  // 202 pending: the check is still running on the server; fetch its answer every couple of seconds.
+  while (res.status === 202 && json?.pending) {
+    if (Date.now() > deadline) throw new Error(CHECK_TOO_SLOW);
+    await new Promise(resolve => setTimeout(resolve, 1000 * (json.retry_after_seconds || 2)));
+    ({ res, json } = await fetchCheck(`/audit-api${json.result_url}`, { method: 'GET' }));
+  }
   if (!json) throw new Error(CHECK_UNAVAILABLE);
   // The server answers 503 with { unavailable: true } when the model server cannot be reached.
   if (json.unavailable) throw new Error(CHECK_UNAVAILABLE);

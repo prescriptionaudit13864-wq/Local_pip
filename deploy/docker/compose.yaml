@@ -1,0 +1,132 @@
+# PrescribeX in Docker (plan T04.1): vLLM (both model layers) + audit API + app, one command.
+#
+#   cd deploy/docker
+#   copy .env.docker.example .env        (then edit it)
+#   docker compose up -d                 one GPU
+#   docker compose --profile gpu2 up -d  two GPUs: a second vLLM; the audit API spreads checks over both and keeps
+#                                        working if one fails (set VLLM_BASE_URL in .env as in the example)
+#   docker compose --profile monitoring up -d   + Prometheus on :9090 (scrapes the audit API and every vLLM)
+#
+# Install guide: docs/INSTALL_DOCKER.md. Nothing with patient data is inside an image: app records live in the
+# `appdata` volume, pilot sign-in files in ../../pilot (mounted), model files in MODELS_DIR (mounted, read-only).
+
+name: prescribex
+
+x-vllm: &vllm
+  image: ${VLLM_IMAGE:-vllm/vllm-openai:v0.34.0}
+  restart: unless-stopped
+  ipc: host
+  volumes:
+    - ${MODELS_DIR:?set MODELS_DIR in .env}:/models:ro
+  environment:
+    HF_HUB_OFFLINE: "1"
+  healthcheck:
+    test: ["CMD-SHELL", "curl -fs http://localhost:8000/health || exit 1"]
+    interval: 15s
+    timeout: 5s
+    retries: 40          # loading the model takes 2-4 minutes
+    start_period: 60s
+  # Same settings as deploy/vllm/start_vllm.sh, the tuned setting D (docs/vllm_tuning_report.md):
+  # FP8 weights, GPU share 0.95, prefix cache on, text only, LoRA "prescribex" = layer 1.
+  command:
+    - /models/${BASE_MODEL_DIR:-gemma-4-12B-it-qat-q4_0-unquantized}
+    - --served-model-name=${HF_MODEL:-unsloth/gemma-4-12B-it-qat-q4_0-unquantized}
+    - --dtype=bfloat16
+    - --quantization=fp8
+    - --max-model-len=8192
+    - --gpu-memory-utilization=${GPU_UTIL:-0.95}
+    - --enable-lora
+    - --lora-modules=prescribex=/models/${ADAPTER_DIR:-prescribex_mapping_v5_adapter_gold}
+    - --max-lora-rank=16
+    - --max-loras=1
+    - --language-model-only
+    - --host=0.0.0.0
+    - --port=8000
+
+services:
+  vllm:
+    <<: *vllm
+    deploy:
+      resources:
+        reservations:
+          devices: [{ driver: nvidia, device_ids: ["${GPU_1:-0}"], capabilities: [gpu] }]
+
+  vllm-2:
+    <<: *vllm
+    profiles: ["gpu2"]
+    deploy:
+      resources:
+        reservations:
+          devices: [{ driver: nvidia, device_ids: ["${GPU_2:-1}"], capabilities: [gpu] }]
+
+  audit:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.audit
+    image: prescribex-audit:${MODEL_VERSION:-model-v5.0}
+    restart: unless-stopped
+    depends_on:
+      vllm: { condition: service_healthy }
+    environment:
+      AUDIT_PROVIDER: vllm
+      HF_MODEL: ${HF_MODEL:-unsloth/gemma-4-12B-it-qat-q4_0-unquantized}
+      HF_HUB_OFFLINE: "1"
+      VLLM_BASE_URL: ${VLLM_BASE_URL:-http://vllm:8000/v1}
+      VLLM_LORA_NAME: prescribex
+      VLLM_TOKENIZER: /tokenizer
+      PRESCRIBEX_MODEL_VERSION: ${MODEL_VERSION:-model-v5.0}
+      AUDIT_PROMPT_MODE: finetune
+      AUDIT_REVIEWER: ${AUDIT_REVIEWER:-1}
+      AUDIT_SHED_REVIEW_ABOVE: ${AUDIT_SHED_REVIEW_ABOVE:-}
+      AUDIT_MODEL_ONLY: "1"
+      FINETUNE_UNSUPPORTED: omit
+      PRESCRIPTION_DATA_DIR: /data
+      PYTHONIOENCODING: utf-8
+    volumes:
+      # The tokenizer of the base model (config + tokenizer files only are read), from the same model folder.
+      - ${MODELS_DIR}/${BASE_MODEL_DIR:-gemma-4-12B-it-qat-q4_0-unquantized}:/tokenizer:ro
+      - appdata:/data:ro              # earlier visits of a patient, read for history-aware checks
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,json,sys; sys.exit(0 if json.load(urllib.request.urlopen('http://localhost:8765/health',timeout=4)).get('ok') else 1)\""]
+      interval: 15s
+      timeout: 6s
+      retries: 20
+      start_period: 30s
+    ports:
+      - "127.0.0.1:8765:8765"        # local only: /status and /metrics for the team
+
+  app:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.app
+    image: prescribex-app:${MODEL_VERSION:-model-v5.0}
+    restart: unless-stopped
+    depends_on:
+      audit: { condition: service_healthy }
+    environment:
+      AUDIT_BRIDGE_URL: http://audit:8765
+      PILOT_MODE: ${PILOT_MODE:-1}
+    volumes:
+      - appdata:/app/prescribex-app/backend/data
+      - ../../pilot:/app/pilot         # doctors.json, secret, profiles (never in the image)
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://localhost:4173/pilot/login').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))\""]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    ports:
+      - "${APP_BIND:-127.0.0.1}:4173:4173"   # put HTTPS (Cloudflare Tunnel or a reverse proxy) in front
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - promdata:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+
+volumes:
+  appdata:
+  promdata:

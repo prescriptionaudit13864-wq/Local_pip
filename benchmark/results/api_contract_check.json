@@ -1,0 +1,125 @@
+{
+ "rows": [
+  {
+   "model": "up",
+   "check": "section check",
+   "first_http": 200,
+   "first_seconds": 0.1,
+   "final_http": 200,
+   "final_seconds": 0.1,
+   "polls": 0,
+   "alerts": 0
+  },
+  {
+   "model": "up",
+   "check": "clinical review",
+   "first_http": 200,
+   "first_seconds": 0.6,
+   "final_http": 200,
+   "final_seconds": 0.6,
+   "polls": 0,
+   "alerts": 0
+  },
+  {
+   "model": "up",
+   "check": "final check",
+   "first_http": 200,
+   "first_seconds": 0.8,
+   "final_http": 200,
+   "final_seconds": 0.8,
+   "polls": 0,
+   "alerts": 0
+  },
+  {
+   "model": "slow",
+   "check": "section check",
+   "first_http": 202,
+   "first_seconds": 4.0,
+   "final_http": 200,
+   "final_seconds": 18.1,
+   "polls": 7,
+   "alerts": 0
+  },
+  {
+   "model": "slow",
+   "check": "clinical review",
+   "first_http": 200,
+   "first_seconds": 2.1,
+   "final_http": 200,
+   "final_seconds": 2.1,
+   "polls": 0,
+   "alerts": 0
+  },
+  {
+   "model": "slow",
+   "check": "final check",
+   "first_http": 202,
+   "first_seconds": 4.0,
+   "final_http": 200,
+   "final_seconds": 68.5,
+   "polls": 32,
+   "alerts": 0
+  },
+  {
+   "model": "hang",
+   "check": "section check",
+   "first_http": 202,
+   "first_seconds": 4.0,
+   "final_http": 503,
+   "final_seconds": 12.1,
+   "polls": 4,
+   "alerts": 0
+  },
+  {
+   "model": "hang",
+   "check": "clinical review",
+   "first_http": 503,
+   "first_seconds": 0.1,
+   "final_http": 503,
+   "final_seconds": 0.1,
+   "polls": 0,
+   "alerts": 0
+  },
+  {
+   "model": "hang",
+   "check": "final check",
+   "first_http": 503,
+   "first_seconds": 0.4,
+   "final_http": 503,
+   "final_seconds": 0.4,
+   "polls": 0,
+   "alerts": 0
+  },
+  {
+   "model": "down",
+   "check": "section check",
+   "first_http": 503,
+   "first_seconds": 0.0,
+   "final_http": 503,
+   "final_seconds": 0.0,
+   "polls": 0,
+   "alerts": 0
+  },
+  {
+   "model": "down",
+   "check": "clinical review",
+   "first_http": 503,
+   "first_seconds": 0.1,
+   "final_http": 503,
+   "final_seconds": 0.1,
+   "polls": 0,
+   "alerts": 0
+  },
+  {
+   "model": "down",
+   "check": "final check",
+   "first_http": 503,
+   "first_seconds": 0.4,
+   "final_http": 503,
+   "final_seconds": 0.4,
+   "polls": 0,
+   "alerts": 0
+  }
+ ],
+ "problems": []
+}

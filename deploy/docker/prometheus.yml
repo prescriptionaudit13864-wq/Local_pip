@@ -1,0 +1,7 @@
+global:
+  scrape_interval: 15s
+scrape_configs:
+  - job_name: prescribex-audit      # counts and timings only, no prescription text (audit_pipeline/monitoring.py)
+    static_configs: [{ targets: ["audit:8765"] }]
+  - job_name: vllm
+    static_configs: [{ targets: ["vllm:8000", "vllm-2:8000"] }]

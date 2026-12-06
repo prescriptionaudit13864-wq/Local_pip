@@ -13,7 +13,9 @@ and sent as token ids, so the server sees exactly the tokens the in-process mode
 template). Greedy decoding (temperature 0), as in-process.
 
 Settings (.env):
-  VLLM_BASE_URL   default http://127.0.0.1:8000/v1
+  VLLM_BASE_URL   default http://127.0.0.1:8000/v1; several GPUs: comma-separated URLs, one vLLM per GPU (each call
+                  goes to the least busy replica; a dead replica is skipped and the call retried on another)
+  VLLM_TOKENIZER  optional folder with the base model's tokenizer (default: HF_MODEL from the Hugging Face cache)
   VLLM_LORA_NAME  default prescribex  (the name given to --lora-modules when starting vLLM)
   VLLM_API_KEY    optional, if the server was started with --api-key
   VLLM_TIMEOUT    seconds per request, default 120
@@ -26,6 +28,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -62,7 +65,11 @@ class VLLMProvider(LocalChatProvider):
         # instead of each check waiting for the network to time out.
         self.timeout = float(os.getenv("VLLM_TIMEOUT") or 60)
         self.down_seconds = float(os.getenv("VLLM_DOWN_SECONDS") or 15)
-        self._down_until = 0.0
+        # One or more replicas (one vLLM per GPU, same model and adapter), comma-separated in VLLM_BASE_URL.
+        self.replicas = [u.strip().rstrip("/") for u in self.base_url.split(",") if u.strip()]
+        self._lock = threading.Lock()
+        self._inflight = {u: 0 for u in self.replicas}
+        self._replica_down: dict[str, float] = {}
         self.last_output_character_count = 0
         self.last_response_text_preview = ""
         # client stays None: the parent then takes its batched in-process code paths, which here end in
@@ -74,43 +81,81 @@ class VLLMProvider(LocalChatProvider):
         self._init_settings(token)
         from transformers import AutoTokenizer
 
-        self._tokenizer = AutoTokenizer.from_pretrained(self.model, token=token)
+        # VLLM_TOKENIZER: a local folder with the base model's tokenizer files (Docker: the mounted model folder);
+        # default = HF_MODEL from the Hugging Face cache.
+        tokenizer_source = (os.getenv("VLLM_TOKENIZER") or "").strip() or self.model
+        self._tokenizer = AutoTokenizer.from_pretrained(tokenizer_source, token=token)
         self.always_prefill = not getattr(self._tokenizer, "chat_template", None)
         self._check_server()
         log.info("[vllm] %s: base=%s (layer 2), lora=%s (layer 1)", self.base_url, self.model, self.lora)
 
     # --- server calls -------------------------------------------------------------------------------------------
 
+    def _pick(self, exclude: set[str]) -> str | None:
+        """Least-loaded replica that is not marked down (join-shortest-queue on requests this audit server has in
+        flight; ties go to the first listed). None when every replica is down."""
+        now = time.monotonic()
+        with self._lock:
+            alive = [u for u in self.replicas if u not in exclude and now >= self._replica_down.get(u, 0.0)]
+            if not alive:
+                return None
+            url = min(alive, key=lambda u: self._inflight[u])
+            self._inflight[url] += 1
+            return url
+
     def _request(self, path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
+        """One call to a vLLM replica. Several replicas (VLLM_BASE_URL=url1,url2,...): each call goes to the least
+        busy one; a replica that refuses or times out is skipped for VLLM_DOWN_SECONDS and the call is retried once on
+        another replica, so one GPU failing does not fail the doctor's check (N+1 redundancy)."""
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
         data = None if body is None else json.dumps(body).encode("utf-8")
         method = "GET" if body is None else "POST"
-        req = urllib.request.Request(self.base_url + path, data=data, headers=headers, method=method)
-        if time.monotonic() < self._down_until:
-            raise ModelUnavailable(f"vLLM server not reachable at {self.base_url} (still down)")
-        try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as response:
-                return json.loads(response.read().decode("utf-8"))
-        except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", "replace")[:300]
-            raise RuntimeError(f"vLLM server error {exc.code} on {path}: {detail}") from None
-        except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
-            # Refused, reset or no answer within VLLM_TIMEOUT (60 s; the slowest whole section measured with 30
-            # doctors at once was 22 s): the server is down or stuck, so later calls fail at once for a while instead
-            # of every check waiting the full time again.
-            self._down_until = time.monotonic() + self.down_seconds
-            raise ModelUnavailable(f"vLLM server not reachable at {self.base_url} ({type(exc).__name__})") from None
+        tried: set[str] = set()
+        while True:
+            url = self._pick(tried)
+            if url is None:
+                raise ModelUnavailable(f"vLLM server not reachable at {self.base_url} (still down)")
+            tried.add(url)
+            req = urllib.request.Request(url + path, data=data, headers=headers, method=method)
+            try:
+                with urllib.request.urlopen(req, timeout=self.timeout) as response:
+                    return json.loads(response.read().decode("utf-8"))
+            except urllib.error.HTTPError as exc:
+                detail = exc.read().decode("utf-8", "replace")[:300]
+                raise RuntimeError(f"vLLM server error {exc.code} on {path}: {detail}") from None
+            except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+                # Refused, reset or no answer within VLLM_TIMEOUT (60 s; the slowest whole section measured with 30
+                # doctors at once was 22 s): that replica is down or stuck, so later calls skip it for a while
+                # instead of every check waiting the full time again.
+                with self._lock:
+                    self._replica_down[url] = time.monotonic() + self.down_seconds
+                log.warning("[vllm] replica %s unreachable (%s)", url, type(exc).__name__)
+                if len(tried) >= min(2, len(self.replicas)):
+                    raise ModelUnavailable(f"vLLM server not reachable at {url} ({type(exc).__name__})") from None
+            finally:
+                with self._lock:
+                    self._inflight[url] -= 1
 
     def _check_server(self) -> None:
-        served = {str(m.get("id", "")) for m in self._request("/models").get("data", [])}
-        missing = [name for name in (self.model, self.lora) if name not in served]
-        if missing:
-            raise RuntimeError(
-                f"vLLM at {self.base_url} does not serve {missing} (it serves {sorted(served)}). Start it with "
-                f"--served-model-name {self.model} --lora-modules {self.lora}=<adapter folder>."
-            )
+        for url in self.replicas:
+            req = urllib.request.Request(url + "/models", headers={"Authorization": f"Bearer {self.api_key}"}
+                                         if self.api_key else {})
+            try:
+                with urllib.request.urlopen(req, timeout=self.timeout) as response:
+                    served = {str(m.get("id", "")) for m in json.loads(response.read().decode("utf-8")).get("data", [])}
+            except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+                if len(self.replicas) == 1:
+                    raise ModelUnavailable(f"vLLM server not reachable at {url} ({type(exc).__name__})") from None
+                log.warning("[vllm] replica %s not reachable at start-up; it is tried again later", url)
+                continue
+            missing = [name for name in (self.model, self.lora) if name not in served]
+            if missing:
+                raise RuntimeError(
+                    f"vLLM at {url} does not serve {missing} (it serves {sorted(served)}). Start it with "
+                    f"--served-model-name {self.model} --lora-modules {self.lora}=<adapter folder>."
+                )
 
     def _complete(self, model: str, token_lists: list[list[int]], max_tokens: int, stop: str | None) -> list[str]:
         body: dict[str, Any] = {

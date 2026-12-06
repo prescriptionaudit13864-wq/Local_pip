@@ -100,7 +100,12 @@ def main() -> None:
                 fake.server_close()
             STATE["mode"] = mode
             for name, path, payload in (("section check", "/audit/section", sec),
-                                        ("clinical review", "/audit/review", {**sec, "layer1": []}),
+                                        # complaints have no second layer since 1 Dec: review the medicine section
+                                        ("clinical review", "/audit/review", {
+                                            "patient": patient, "section": "rx", "revision": 1, "layer1": [],
+                                            "visit": {**visit, "rxList": [{"id": 1, "brand": "Napa",
+                                                      "generic": "Paracetamol", "strength": "500 mg", "dose": "1+0+1",
+                                                      "duration": "5 days", "instruction": "after meal"}]}}),
                                         ("final check", "/audit", {"patient": patient, "visit": visit, "history": [], "live_audits": {}})):
                 code, body, secs = post(path, payload)
                 live = body.get("live_audit") or {}
