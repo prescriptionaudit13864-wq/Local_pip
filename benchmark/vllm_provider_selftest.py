@@ -88,6 +88,9 @@ def main() -> None:
             "AUDIT_MODEL_ONLY": "1",
             "FINETUNE_UNSUPPORTED": "omit",
             "FINETUNE_QUESTION_RULES": "none",
+            # Complaints are checked as one case without layer 2 since Dec 2026 (cc_scenario.py); this test is about
+            # the vLLM plumbing of both layers, so it uses the two-layer path.
+            "CC_CHECK": "model",
         }
     )
     from audit_pipeline.app_server import AuditService

@@ -12,6 +12,7 @@ Prototype and tests: benchmark/clinical_reviewer_prototype.py (results in benchm
 from __future__ import annotations
 
 import json
+import os
 import re
 from collections.abc import Iterable, Mapping
 from typing import Any
@@ -112,6 +113,14 @@ SHOWN_TYPES = {
     "unsafe_for_patient",
     "antibiotic_duration",
 }
+# A dangerous interaction or contraindication the reviewer itself rates "critical" is shown even though the type is
+# hidden otherwise (8 Dec 2026, docs/scalability/hospital_rush_report.md): in the morning-rush cases the first check
+# missed ibuprofen in dengue and amoxicillin with a penicillin allergy, and the reviewer had both as hidden critical
+# interactions; on 42 medicine checks of correct prescriptions and the 125 checks of live_review_probe it raised
+# no critical interaction at all. Lower-severity interaction comments stay hidden. AUDIT_REVIEW_SHOW_CRITICAL=0 turns this off.
+_SHOWN_WHEN_CRITICAL = (
+    {"interaction"} if os.getenv("AUDIT_REVIEW_SHOW_CRITICAL", "1").strip().lower() not in {"0", "off", "no"} else set()
+)
 # Severity is asked of complaints, not of tests, diagnoses or advice.
 _TYPE_SECTIONS = {"severity_missing": {"chiefComplaints"}}
 
@@ -359,6 +368,8 @@ def split_shown(
 
     def ok(p: dict[str, str]) -> bool:
         kind = p.get("type", "")
+        if kind in _SHOWN_WHEN_CRITICAL and p.get("severity") == "critical":
+            return True
         return kind in SHOWN_TYPES and (kind not in _TYPE_SECTIONS or section_key in _TYPE_SECTIONS[kind])
 
     return [p for p in problems if ok(p)], [p for p in problems if not ok(p)]

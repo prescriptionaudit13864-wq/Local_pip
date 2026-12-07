@@ -103,7 +103,7 @@ def session(base: str, rx: dict, sid: int, think_med: float, rng: random.Random,
     """One doctor writes one prescription."""
     patient = {"id": 880000000 + sid, "serial": f"LOADTEST-{sid}", "name": f"Load {sid}", "gender": rx["sex"],
                "dob": date(date.today().year - rx["age"], 1, 1).isoformat(), "ageValue": rx["age"], "ageUnit": "years"}
-    visit: dict = {"id": 1799700000000 + sid}
+    visit: dict = {"id": int(time.time() * 1000)}   # the app uses Date.now(): the pipeline reads the visit date from it
     started = time.time()
     rows = []
     for section, key in ORDER:

@@ -35,7 +35,8 @@ B1  "term": "medical" if it names a condition, operation, allergy, medicine or h
     shorthand, also a bare heading or a vague condition (B4 judges what it lacks). "not_medical" if it is a name,
     a number or not a health matter; for such an entry write only its id and term.
 B2  "timing_believable": if a duration, onset or year is written, can it be true for this patient's age and today's
-    date? "n/a" if none is written; a missing timing is not a problem.
+    date? "n/a" if none is written; a missing timing is not a problem. "of N weeks" or "for N years" is how long it
+    has lasted up to today, not when it ended: "pregnancy of 14 weeks" means 14 weeks pregnant today.
 B3  "possible": leaving the timing aside, can this history be true for this patient's sex, age and anatomy?
     Unusual is still "yes".
 B4  "detail": clinic standard: only three details are asked for, and nothing more (no reaction, subtype, stage,

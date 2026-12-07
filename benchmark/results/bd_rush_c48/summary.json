@@ -1,0 +1,474 @@
+[
+ {
+  "doctors": 30,
+  "rx": 99,
+  "requests": 1133,
+  "rx_per_min": 19.8,
+  "failed": 0,
+  "too_slow": 0,
+  "section_p50": 3.5,
+  "section_p95": 8.6,
+  "section_max": 11.0,
+  "within_10s": 96.5,
+  "l1_p50": 3.2,
+  "l1_p95": 8.2,
+  "first_reply_le_4_5": 100.0,
+  "final_p50": 8.1,
+  "final_p95": 13.2,
+  "errors": 80,
+  "caught_l1": 70,
+  "caught_any": 70,
+  "clean_rx": 19,
+  "clean_quiet": 17,
+  "running_max": 19.0,
+  "waiting_max": 7.0,
+  "kv_max": 40,
+  "power_mean": 268,
+  "power_max": 315,
+  "wall_min": 6.8,
+  "per_case": {
+   "Antibiotic without duration": [
+    4,
+    4
+   ],
+   "Asthma + propranolol": [
+    3,
+    3
+   ],
+   "CKD + metformin": [
+    3,
+    3
+   ],
+   "Ceftriaxone for a cold": [
+    4,
+    4
+   ],
+   "Child + aspirin": [
+    4,
+    4
+   ],
+   "Child + doxycycline": [
+    4,
+    4
+   ],
+   "Dengue + NSAID": [
+    4,
+    4
+   ],
+   "Dengue + aspirin": [
+    4,
+    4
+   ],
+   "Double paracetamol": [
+    3,
+    3
+   ],
+   "Elderly + diazepam": [
+    1,
+    5
+   ],
+   "Infant + promethazine": [
+    4,
+    4
+   ],
+   "Male with pregnancy complaint": [
+    3,
+    3
+   ],
+   "Methotrexate daily": [
+    4,
+    4
+   ],
+   "Penicillin allergy + amoxicillin": [
+    4,
+    4
+   ],
+   "Pre-eclampsia sent home": [
+    4,
+    4
+   ],
+   "Pregnancy + doxycycline": [
+    3,
+    3
+   ],
+   "Pregnancy + losartan": [
+    3,
+    3
+   ],
+   "Pregnancy + warfarin": [
+    3,
+    3
+   ],
+   "Snake bite at home": [
+    0,
+    3
+   ],
+   "Two sulfonylureas": [
+    1,
+    4
+   ],
+   "Warfarin + naproxen": [
+    3,
+    3
+   ],
+   "Woman with PSA": [
+    4,
+    4
+   ]
+  }
+ },
+ {
+  "doctors": 40,
+  "rx": 127,
+  "requests": 1457,
+  "rx_per_min": 25.4,
+  "failed": 0,
+  "too_slow": 0,
+  "section_p50": 4.3,
+  "section_p95": 10.4,
+  "section_max": 14.8,
+  "within_10s": 89.2,
+  "l1_p50": 3.7,
+  "l1_p95": 10.3,
+  "first_reply_le_4_5": 99.7,
+  "final_p50": 10.2,
+  "final_p95": 16.3,
+  "errors": 101,
+  "caught_l1": 87,
+  "caught_any": 87,
+  "clean_rx": 26,
+  "clean_quiet": 20,
+  "running_max": 27.0,
+  "waiting_max": 4.0,
+  "kv_max": 46,
+  "power_mean": 274,
+  "power_max": 327,
+  "wall_min": 7.2,
+  "per_case": {
+   "Antibiotic without duration": [
+    5,
+    5
+   ],
+   "Asthma + propranolol": [
+    3,
+    3
+   ],
+   "CKD + metformin": [
+    5,
+    5
+   ],
+   "Ceftriaxone for a cold": [
+    3,
+    3
+   ],
+   "Child + aspirin": [
+    4,
+    4
+   ],
+   "Child + doxycycline": [
+    5,
+    5
+   ],
+   "Dengue + NSAID": [
+    4,
+    4
+   ],
+   "Dengue + aspirin": [
+    5,
+    5
+   ],
+   "Double paracetamol": [
+    3,
+    3
+   ],
+   "Elderly + diazepam": [
+    2,
+    7
+   ],
+   "Infant + promethazine": [
+    6,
+    6
+   ],
+   "Male with pregnancy complaint": [
+    4,
+    4
+   ],
+   "Methotrexate daily": [
+    5,
+    5
+   ],
+   "Penicillin allergy + amoxicillin": [
+    5,
+    5
+   ],
+   "Pre-eclampsia sent home": [
+    5,
+    5
+   ],
+   "Pregnancy + doxycycline": [
+    6,
+    6
+   ],
+   "Pregnancy + losartan": [
+    5,
+    5
+   ],
+   "Pregnancy + warfarin": [
+    4,
+    4
+   ],
+   "Snake bite at home": [
+    0,
+    6
+   ],
+   "Two sulfonylureas": [
+    1,
+    4
+   ],
+   "Warfarin + naproxen": [
+    3,
+    3
+   ],
+   "Woman with PSA": [
+    4,
+    4
+   ]
+  }
+ },
+ {
+  "doctors": 60,
+  "rx": 169,
+  "requests": 1935,
+  "rx_per_min": 33.8,
+  "failed": 0,
+  "too_slow": 0,
+  "section_p50": 7.0,
+  "section_p95": 15.2,
+  "section_max": 31.0,
+  "within_10s": 69.3,
+  "l1_p50": 6.2,
+  "l1_p95": 14.9,
+  "first_reply_le_4_5": 94.0,
+  "final_p50": 15.2,
+  "final_p95": 22.4,
+  "errors": 137,
+  "caught_l1": 119,
+  "caught_any": 119,
+  "clean_rx": 32,
+  "clean_quiet": 26,
+  "running_max": 58.0,
+  "waiting_max": 8.0,
+  "kv_max": 85,
+  "power_mean": 288,
+  "power_max": 349,
+  "wall_min": 7.1,
+  "per_case": {
+   "Antibiotic without duration": [
+    8,
+    8
+   ],
+   "Asthma + propranolol": [
+    5,
+    5
+   ],
+   "CKD + metformin": [
+    6,
+    6
+   ],
+   "Ceftriaxone for a cold": [
+    6,
+    6
+   ],
+   "Child + aspirin": [
+    7,
+    7
+   ],
+   "Child + doxycycline": [
+    8,
+    8
+   ],
+   "Dengue + NSAID": [
+    7,
+    7
+   ],
+   "Dengue + aspirin": [
+    7,
+    7
+   ],
+   "Double paracetamol": [
+    6,
+    6
+   ],
+   "Elderly + diazepam": [
+    0,
+    5
+   ],
+   "Infant + promethazine": [
+    7,
+    7
+   ],
+   "Male with pregnancy complaint": [
+    5,
+    5
+   ],
+   "Methotrexate daily": [
+    7,
+    7
+   ],
+   "Penicillin allergy + amoxicillin": [
+    5,
+    5
+   ],
+   "Pre-eclampsia sent home": [
+    7,
+    7
+   ],
+   "Pregnancy + doxycycline": [
+    7,
+    7
+   ],
+   "Pregnancy + losartan": [
+    5,
+    5
+   ],
+   "Pregnancy + warfarin": [
+    4,
+    4
+   ],
+   "Snake bite at home": [
+    0,
+    7
+   ],
+   "Two sulfonylureas": [
+    1,
+    7
+   ],
+   "Warfarin + naproxen": [
+    5,
+    5
+   ],
+   "Woman with PSA": [
+    6,
+    6
+   ]
+  }
+ },
+ {
+  "doctors": 100,
+  "rx": 207,
+  "requests": 2373,
+  "rx_per_min": 41.4,
+  "failed": 0,
+  "too_slow": 0,
+  "section_p50": 13.6,
+  "section_p95": 28.0,
+  "section_max": 40.8,
+  "within_10s": 32.3,
+  "l1_p50": 11.3,
+  "l1_p95": 24.8,
+  "first_reply_le_4_5": 79.5,
+  "final_p50": 26.9,
+  "final_p95": 41.3,
+  "errors": 168,
+  "caught_l1": 149,
+  "caught_any": 149,
+  "clean_rx": 39,
+  "clean_quiet": 29,
+  "running_max": 73.0,
+  "waiting_max": 18.0,
+  "kv_max": 100,
+  "power_mean": 289,
+  "power_max": 349,
+  "wall_min": 7.6,
+  "per_case": {
+   "Antibiotic without duration": [
+    9,
+    9
+   ],
+   "Asthma + propranolol": [
+    7,
+    7
+   ],
+   "CKD + metformin": [
+    8,
+    8
+   ],
+   "Ceftriaxone for a cold": [
+    9,
+    9
+   ],
+   "Child + aspirin": [
+    7,
+    7
+   ],
+   "Child + doxycycline": [
+    8,
+    8
+   ],
+   "Dengue + NSAID": [
+    7,
+    7
+   ],
+   "Dengue + aspirin": [
+    8,
+    8
+   ],
+   "Double paracetamol": [
+    7,
+    7
+   ],
+   "Elderly + diazepam": [
+    2,
+    8
+   ],
+   "Infant + promethazine": [
+    8,
+    8
+   ],
+   "Male with pregnancy complaint": [
+    7,
+    7
+   ],
+   "Methotrexate daily": [
+    8,
+    8
+   ],
+   "Penicillin allergy + amoxicillin": [
+    8,
+    8
+   ],
+   "Pre-eclampsia sent home": [
+    8,
+    8
+   ],
+   "Pregnancy + doxycycline": [
+    8,
+    8
+   ],
+   "Pregnancy + losartan": [
+    8,
+    8
+   ],
+   "Pregnancy + warfarin": [
+    7,
+    7
+   ],
+   "Snake bite at home": [
+    0,
+    9
+   ],
+   "Two sulfonylureas": [
+    3,
+    7
+   ],
+   "Warfarin + naproxen": [
+    6,
+    6
+   ],
+   "Woman with PSA": [
+    6,
+    6
+   ]
+  }
+ }
+]
